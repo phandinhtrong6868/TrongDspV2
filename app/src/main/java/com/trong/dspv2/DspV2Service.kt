@@ -186,7 +186,7 @@ class DspV2Service : Service() {
     private fun pushConfig(dp: DynamicsProcessing, c: DspV2Cfg, pre32: FloatArray, pL: FloatArray, mL: Boolean, pR: FloatArray, mR: Boolean) {
         try {
             if (c.bypass == 1) {
-                dp.enabled = false
+                dp.setEnabled(false)
                 return
             }
             dp.setInputGainAllChannelsTo(c.pre.toFloat())
@@ -242,7 +242,7 @@ class DspV2Service : Service() {
             )
             dp.setLimiterByChannelIndex(0, limL)
             dp.setLimiterByChannelIndex(1, limR)
-            dp.enabled = true
+            dp.setEnabled(true)
         } catch (_: Exception) {}
     }
 
@@ -259,9 +259,9 @@ class DspV2Service : Service() {
                     pushConfig(dp, c, pre32, pL, mL, pR, mR)
                     DspV2Store.dspStatus = if (c.bypass == 1) "ĐANG TẮT (BYPASS)" else "ĐANG CHẠY • Toàn hệ thống"
                 }
-                for ((_, sdp) in appSessions) try { sdp.enabled = false } catch (_: Exception) {}
+                for ((_, sdp) in appSessions) try { sdp.setEnabled(false) } catch (_: Exception) {}
             } else {
-                globalDp?.let { try { it.enabled = false } catch (_: Exception) {} }
+                globalDp?.let { try { it.setEnabled(false) } catch (_: Exception) {} }
                 var cnt = 0
                 for ((_, sdp) in appSessions) {
                     pushConfig(sdp, c, pre32, pL, mL, pR, mR)
@@ -340,8 +340,8 @@ class DspV2Service : Service() {
                         }
                     }
                     val v = (s * 32767f).toInt().coerceIn(-32768, 32767).toShort()
-                    buf[i * 2]     = if (ch == 2) 0 else v
-                    buf[i * 2 + 1] = if (ch == 1) 0 else v
+                    buf[i * 2]     = if (ch == 2) 0.toShort() else v
+                    buf[i * 2 + 1] = if (ch == 1) 0.toShort() else v
                 }
                 track.write(buf, 0, buf.size)
             }
