@@ -1,0 +1,193 @@
+<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Trọng Dsp V2</title><style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,sans-serif;-webkit-tap-highlight-color:transparent}
+body{background:#0b0e14;color:#e6ecf5;padding:9px 9px 74px;display:flex;justify-content:center}
+.w{width:100%;max-width:480px}.c{background:#141923;border:1px solid #242c3d;border-radius:14px;padding:11px;margin-bottom:9px}
+.h{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px}.t{font-size:12px;font-weight:700;letter-spacing:.3px;color:#dce4f2}
+.bg{font-size:10px;padding:3px 8px;border-radius:99px;background:#1c2433;color:#8fa0bc;font-weight:700}.bg.on{background:#0f2e22;color:#00e699}.bg.rd{background:#451218;color:#ff5c6c}
+canvas{display:block;border-radius:10px}
+.gr{width:100%;height:142px;background:#0b0e14;border:1px solid #202838}
+#pad{width:242px;height:242px;margin:2px auto 8px;background:#0b0e14;border:1px solid #253047;border-radius:50%;touch-action:none}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:6px}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.b{padding:7px 8px;border:1px solid #2a3449;border-radius:8px;background:#101520;color:#cfd8e8;font-size:11px;font-weight:700;cursor:pointer}
+.b.on{border-color:#00e699;background:#0d2a21;color:#00ffb0}.b.r{background:#3a1419;border-color:#ff4d5e;color:#ff7a87}.b.or{background:#36200d;border-color:#ff8c2b;color:#ffb26b}.b.bl{background:#112b42;border-color:#29b6f6;color:#6cd3ff}
+.sb{width:28px;height:28px;padding:0;font-size:15px;line-height:1;flex-shrink:0}
+.row{margin-bottom:9px}.l{display:flex;justify-content:space-between;font-size:11px;color:#9aa8c2;margin-bottom:4px;font-weight:600}.l b{color:#fff}
+input[type=range]{width:100%;height:8px;border-radius:6px;appearance:none;background:#242d3f;outline:none;touch-action:pan-y}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:19px;height:19px;border-radius:50%;background:#fff;border:2px solid #0b0e14}
+select,textarea{width:100%;background:#0b0e14;border:1px solid #2a3449;border-radius:8px;color:#e6ecf5;padding:7px 8px;font-size:11px;outline:none}
+.eqR{display:flex;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid #1b2230}.eqR:last-child{border:none}
+.eqF{width:40px;font-size:11px;color:#8fa0bc;font-weight:700;flex-shrink:0}.eqV{width:40px;text-align:right;font-size:11px;color:#00e699;font-weight:700;flex-shrink:0}
+.ch{background:#0e121b;border:1px solid #242d3f;border-radius:10px;padding:9px}.ch.cL{border-top:3px solid #ff8c2b}.ch.cR{border-top:3px solid #29b6f6}
+.fl{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.slR{display:flex;align-items:center;gap:6px}
+.tab{display:none}.tab.act{display:block}
+.nav{position:fixed;bottom:0;left:0;right:0;background:#101520;border-top:1px solid #242c3d;display:grid;grid-template-columns:repeat(5,1fr);padding:6px 4px 8px;z-index:99}
+.nb{background:none;border:none;color:#7e8da8;font-size:10px;font-weight:700;padding:5px 2px;border-radius:8px;cursor:pointer}
+.nb.act{color:#00ffb0;background:#0d2a21}
+.dRow{display:flex;justify-content:space-between;align-items:center;padding:7px 8px;background:#0e121b;border:1px solid #202838;border-radius:8px;margin-bottom:6px;font-size:11px}
+</style></head><body><div class="w">
+
+<div class="c" style="padding:9px 11px">
+  <div class="h" style="margin-bottom:6px">
+    <div style="min-width:0;flex:1">
+      <div style="font-size:13px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="devT">Trọng Dsp V2</div>
+      <div style="font-size:10px;color:#00e699;margin-top:2px" id="stT">Đang khởi động...</div>
+    </div>
+    <button class="b on" id="bByp" onclick="tog('bypass')">DSP BẬT</button>
+  </div>
+  <div class="g3">
+    <button class="b" id="p0" onclick="ldP(0)">P1:Hằng ngày</button>
+    <button class="b" id="p1" onclick="ldP(1)">P2:B&O Sáng</button>
+    <button class="b" id="p2" onclick="ldP(2)">P3:Bass Lực</button>
+    <button class="b" id="p3" onclick="ldP(3)">P4:2Way Sub</button>
+    <button class="b" id="p4" onclick="ldP(4)">P5:2Way Treb</button>
+    <button class="b" id="p5" onclick="ldP(5)">P6:Flat Gốc</button>
+  </div>
+</div>
+
+<!-- TAB 1: BEOSONIC & BOSE ACTIVE -->
+<div class="tab act" id="tab0">
+  <div class="c">
+    <div class="h"><div class="t">VÒNG CHỈNH ÂM BEOSONIC 2D (B&O)</div><div class="fl"><button class="b" onclick="rstBs()">Về tâm</button><button class="b on" onclick="svP()">Lưu P</button></div></div>
+    <canvas id="pad" width="242" height="242"></canvas>
+    <div style="font-size:11px;color:#9aa8c2;text-align:center;font-weight:600" id="bsT">Cân bằng</div>
+  </div>
+  <div class="c">
+    <div class="h"><div class="t">BOSE ACTIVE VOLUME (TỰ BÙ THEO ÂM LƯỢNG)</div><button class="b" id="bAv" onclick="tog('activeVol')">BẬT</button></div>
+    <div class="row"><div class="l"><span>Âm lượng máy hiện tại: <b id="vCur">50%</b> • Độ bù Active</span><b id="avT">65%</b></div><input type="range" id="activeStr" min="0" max="100" step="5" oninput="sV('activeStr',+this.value)"></div>
+    <div class="row"><div class="l"><span>Lực Bass sâu (Punch)</span><b id="pnT">25%</b></div><input type="range" id="punch" min="0" max="100" step="5" oninput="sV('punch',+this.value)"></div>
+    <div class="h" style="margin:0"><span style="font-size:11px;color:#9aa8c2;font-weight:600">Làm ngọt giọng hát (giảm chói gắt 3.2kHz)</span><button class="b" id="bVoc" onclick="tog('vocal')">BẬT</button></div>
+  </div>
+</div>
+
+<!-- TAB 2: EQ PRO & AUTOEQ -->
+<div class="tab" id="tab1">
+  <div class="c">
+    <div class="h"><div class="t">ĐỒ THỊ ĐÁP TUYẾN THỰC TẾ (32 BĂNG)</div><button class="b on" onclick="svP()">Lưu P</button></div>
+    <canvas class="gr" id="grEq" width="440" height="142"></canvas>
+    <div class="l" style="margin-top:8px"><span>Pre-amp (giảm xuống nếu nghe vỡ tiếng)</span><b id="prT">0 dB</b></div>
+    <div class="slR"><button class="b sb" onclick="nV('pre',-1,-15,6)">−</button><input type="range" id="pre" min="-15" max="6" oninput="sV('pre',+this.value)"><button class="b sb" onclick="nV('pre',1,-15,6)">+</button></div>
+  </div>
+  <div class="c">
+    <div class="h"><div class="t">EQUALIZER 15 CẦN ISO (0.5dB)</div><button class="b" onclick="eqM(0)">Đưa về 0</button></div>
+    <div class="g4" style="margin-bottom:8px">
+      <button class="b" onclick="eqM(1)">Bass Lực</button><button class="b" onclick="eqM(2)">Vocal</button>
+      <button class="b" onclick="eqM(3)">Bolero</button><button class="b" onclick="eqM(4)">EDM</button>
+      <button class="b" onclick="eqM(5)">Rock</button><button class="b" onclick="eqM(6)">Acoustic</button>
+      <button class="b" onclick="eqM(7)">Ban Đêm</button><button class="b" onclick="eqM(0)">Flat</button>
+    </div>
+    <div id="eqList"></div>
+  </div>
+  <div class="c">
+    <div class="h"><div class="t">NHẬP AUTOEQ TAI NGHE (<span id="aeqCnt">0 lọc</span>)</div><button class="b" id="bAeq" onclick="tog('autoEqOn')">TẮT</button></div>
+    <textarea id="aeqIn" rows="4" placeholder="Dán thông số AutoEQ (Parametric Filter hoặc Wavelet GraphicEQ:) vào đây..."></textarea>
+    <div class="fl" style="margin-top:6px"><button class="b on" onclick="applyAeq()">Áp dụng AutoEQ</button><button class="b" onclick="clearAeq()">Xóa</button></div>
+  </div>
+</div>
+
+<!-- TAB 3: PHAN KENH L/R TU DO (DO MACH LOA CU) -->
+<div class="tab" id="tab2">
+  <div class="c">
+    <div class="h"><div class="t">CHẾ ĐỘ PHÂN KÊNH L / R (ĐỘ MẠCH LOA CŨ)</div><button class="b on" onclick="svP()">Lưu P</button></div>
+    <canvas class="gr" id="grXo" width="440" height="142" style="margin-bottom:8px"></canvas>
+    <div class="g2" style="margin-bottom:7px">
+      <button class="b" id="cm0" onclick="sV('chMode',0)">STEREO (Tai nghe/BT)</button>
+      <button class="b" id="cm1" onclick="sV('chMode',1)">2-WAY TỰ DO (Tách L/R)</button>
+    </div>
+    <div id="xoQuick" class="g3">
+      <button class="b or" onclick="q2w(1)">L:Bass | R:Mid</button>
+      <button class="b bl" onclick="q2w(2)">L:Mid | R:Treb</button>
+      <button class="b on" onclick="doSwap()">⇄ Tráo L / R</button>
+    </div>
+  </div>
+
+  <div class="c" id="xoBox">
+    <div class="g2">
+      <div class="ch cL">
+        <div class="h"><b style="font-size:11px;color:#ff9e4a">KÊNH TRÁI (L)</b><div class="fl"><button class="b" id="sL" onclick="solo(0)">SOLO</button><button class="b" id="mL" onclick="tog('muteL')">BẬT</button></div></div>
+        <div class="row"><select id="roleL" onchange="sV('roleL',+this.value)"><option value="0">Toàn dải (Full)</option><option value="1">Sub / Bass (LPF)</option><option value="2">Mid-Bass (HPF+LPF)</option><option value="3">Mid-Treb (HPF)</option><option value="4">Treb rời (HPF cao)</option><option value="5">Tắt kênh</option></select></div>
+        <div class="row" id="hpLB"><div class="l"><span>Cắt dưới HPF</span><b id="hpLT">38Hz</b></div><input type="range" id="hpL" min="0" max="1000" oninput="sV('hpL',s2f(+this.value))"></div>
+        <div class="row" id="lpLB"><div class="l"><span>Cắt trên LPF</span><b id="lpLT">150Hz</b></div><input type="range" id="lpL" min="0" max="1000" oninput="sV('lpL',s2f(+this.value))"></div>
+        <div class="row"><div class="l"><span>Độ dốc lọc</span><button class="b" id="slpLB" onclick="sV('slpL',S.slpL===24?12:24)">24dB</button></div></div>
+        <div class="row" style="margin:0"><div class="l"><span>Gain Trái (L)</span><b id="gLT">0 dB</b></div><input type="range" id="gainL" min="-12" max="6" oninput="sV('gainL',+this.value)"></div>
+      </div>
+
+      <div class="ch cR">
+        <div class="h"><b style="font-size:11px;color:#5bc8ff">KÊNH PHẢI (R)</b><div class="fl"><button class="b" id="sR" onclick="solo(1)">SOLO</button><button class="b" id="mR" onclick="tog('muteR')">BẬT</button></div></div>
+        <div class="row"><select id="roleR" onchange="sV('roleR',+this.value)"><option value="0">Toàn dải (Full)</option><option value="1">Sub / Bass (LPF)</option><option value="2">Mid-Bass (HPF+LPF)</option><option value="3">Mid-Treb (HPF)</option><option value="4">Treb rời (HPF cao)</option><option value="5">Tắt kênh</option></select></div>
+        <div class="row" id="hpRB"><div class="l"><span>Cắt dưới HPF</span><b id="hpRT">150Hz</b></div><input type="range" id="hpR" min="0" max="1000" oninput="sV('hpR',s2f(+this.value))"></div>
+        <div class="row" id="lpRB"><div class="l"><span>Cắt trên LPF</span><b id="lpRT">18kHz</b></div><input type="range" id="lpR" min="0" max="1000" oninput="sV('lpR',s2f(+this.value))"></div>
+        <div class="row"><div class="l"><span>Độ dốc lọc</span><button class="b" id="slpRB" onclick="sV('slpR',S.slpR===24?12:24)">24dB</button></div></div>
+        <div class="row" style="margin:0"><div class="l"><span>Gain Phải (R)</span><b id="gRT">0 dB</b></div><input type="range" id="gainR" min="-12" max="6" oninput="sV('gainR',+this.value)"></div>
+      </div>
+    </div>
+    <div style="font-size:10px;color:#7f8fa8;margin-top:8px">Mẹo: Chế độ toàn hệ thống tách dải L/R độc lập (không trộn Mono từ YouTube). Bấm <b>SOLO</b> từng bên để test riêng củ Bass hoặc củ Treb.</div>
+  </div>
+</div>
+
+<!-- TAB 4: DYNAMICS 4-BAND MBC, LIMITER & SONG TEST -->
+<div class="tab" id="tab3">
+  <div class="c">
+    <div class="h"><div class="t">NÉN ĐA BĂNG TẦN 4-BAND MBC</div><button class="b" id="bMbc" onclick="tog('mbcOn')">BẬT</button></div>
+    <div class="row"><div class="l"><span>Nén Sub (&lt;90Hz — Chắc trầm, chống ù)</span><b id="msT">35%</b></div><input type="range" id="mbcSub" min="0" max="100" step="5" oninput="sV('mbcSub',+this.value)"></div>
+    <div class="row"><div class="l"><span>Nén Bass (90–300Hz — Đánh gọn, nảy lực)</span><b id="mbT">30%</b></div><input type="range" id="mbcBass" min="0" max="100" step="5" oninput="sV('mbcBass',+this.value)"></div>
+    <div class="row"><div class="l"><span>Nén Mid (300Hz–3.5kHz — Giữ rõ giọng hát)</span><b id="mmT">15%</b></div><input type="range" id="mbcMid" min="0" max="100" step="5" oninput="sV('mbcMid',+this.value)"></div>
+    <div class="row" style="margin:0"><div class="l"><span>Nén Treble (&gt;3.5kHz — Dịu tiếng xì gắt)</span><b id="mhT">15%</b></div><input type="range" id="mbcHigh" min="0" max="100" step="5" oninput="sV('mbcHigh',+this.value)"></div>
+  </div>
+  <div class="c">
+    <div class="h"><div class="t">LIMITER BẢO VỆ LOA & CÂN BẰNG TAI NGHE</div><button class="b" id="bLim" onclick="tog('limOn')">BẬT</button></div>
+    <div class="row"><div class="l"><span>Ngưỡng trần Limiter</span><b id="ltT">-1 dB</b></div><input type="range" id="limThr" min="-12" max="0" oninput="sV('limThr',+this.value)"></div>
+    <div class="row"><div class="l"><span>Tốc độ nhả (Release)</span><b id="lrT">60 ms</b></div><input type="range" id="limRel" min="10" max="300" step="10" oninput="sV('limRel',+this.value)"></div>
+    <div class="row" style="margin:0"><div class="l"><span>Cân bằng Trái / Phải (trị tai nghe lệch)</span><b id="blT">Giữa</b></div><input type="range" id="bal" min="-10" max="10" oninput="sV('bal',+this.value)"></div>
+  </div>
+  <div class="c">
+    <div class="h"><div class="t">PHÁT SÓNG TEST LOA & DÒ TẦN SỐ Ù</div></div>
+    <div class="g4" style="margin-bottom:7px">
+      <button class="b" id="tm0" onclick="sV('testMode',0)">Tắt</button>
+      <button class="b" id="tm1" onclick="sV('testMode',1)">Sin</button>
+      <button class="b" id="tm2" onclick="sV('testMode',2)">Pink</button>
+      <button class="b" id="tm3" onclick="sV('testMode',3)">Sweep</button>
+    </div>
+    <div class="g3" style="margin-bottom:7px">
+      <button class="b" id="tc0" onclick="sV('testCh',0)">Cả 2 (L+R)</button>
+      <button class="b" id="tc1" onclick="sV('testCh',1)">Chỉ Trái (L)</button>
+      <button class="b" id="tc2" onclick="sV('testCh',2)">Chỉ Phải (R)</button>
+    </div>
+    <div id="tfBox" class="row" style="margin:0;display:none"><div class="l"><span>Tần số Sin dò điểm ù/cắt tần</span><b id="tfT">200Hz</b></div><input type="range" id="testFreq" min="0" max="1000" oninput="sV('testFreq',s2f(+this.value))"></div>
+  </div>
+</div>
+
+<!-- TAB 5: THIET BI BLUETOOTH & CAI DAT -->
+<div class="tab" id="tab4">
+  <div class="c">
+    <div class="h"><div class="t">TỰ NHỚ PRESET THEO THIẾT BỊ (AUTO-PROFILE)</div><button class="b" id="bAp" onclick="tog('autoProf')">BẬT</button></div>
+    <div style="font-size:12px;margin-bottom:8px">Đang nối: <b style="color:#00e699" id="devCur">--</b></div>
+    <button class="b on" style="width:100%;margin-bottom:9px" onclick="bindDev()">Gắn Preset đang chọn (P<span id="pCurN">1</span>) cho thiết bị này</button>
+    <div id="devList"></div>
+  </div>
+  <div class="c">
+    <div class="h"><div class="t">CHẾ ĐỘ GẮN LÕI DSP ANDROID</div></div>
+    <div class="g2" style="margin-bottom:7px">
+      <button class="b" id="am0" onclick="sV('attachMode',0)">Toàn hệ thống (Khuyên dùng)</button>
+      <button class="b" id="am1" onclick="sV('attachMode',1)">Bắt theo từng App</button>
+    </div>
+    <div style="font-size:11px;color:#8fa0bc;line-height:1.45">
+      • <b>Toàn hệ thống:</b> Ăn tiếng ngay lập tức cho YouTube, TikTok, Spotify, Zing, Trình duyệt.<br>
+      • <b>Theo từng App:</b> Bật chế độ này nếu một ứng dụng nhạc cụ thể không chịu nhận hiệu ứng toàn hệ thống.<br>
+      • Nhớ vào <b>Cài đặt điện thoại → Ứng dụng → Trọng Dsp V2 → Pin → Không hạn chế</b> để tắt màn hình không bị ngắt DSP.
+    </div>
+  </div>
+</div>
+
+</div>
+
+<div class="nav">
+  <button class="nb act" id="n0" onclick="goTab(0)">Beosonic</button>
+  <button class="nb" id="n1" onclick="goTab(1)">EQ Pro</button>
+  <button class="nb" id="n2" onclick="goTab(2)">Phân kênh</button>
+  <button class="nb" id="n3" onclick="goTab(3)">Nén & Test</button>
+  <button class="nb" id="n4" onclick="goTab(4)">Thiết bị</button>
+</div>
+<script src="app.js"></script>
+</body></html>
