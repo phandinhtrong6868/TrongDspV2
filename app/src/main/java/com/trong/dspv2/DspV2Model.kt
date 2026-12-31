@@ -5,39 +5,23 @@ import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.*
 
-data class PeqFilter(val type: Int, val fc: Double, val gain: Double, val q: Double) // 0:PK 1:LS 2:HS
+data class PeqFilter(val type: Int, val fc: Double, val gain: Double, val q: Double)
 
 class DspV2Cfg(
-    var bypass: Int = 0,
-    var attachMode: Int = 0, // 0: Toan he thong | 1: Theo tung app
-    var bx: Int = 0,         // -100 Am .. +100 Sang
-    var by: Int = 0,         // -100 Diu .. +100 Soi dong
-    var activeVol: Int = 1,  // Bose Active Volume
-    var activeStr: Int = 65, // Do manh Active Volume 0..100
-    var punch: Int = 25,     // Luc Bass 0..100
-    var vocal: Int = 1,      // Ngot giong 0/1
-    var pre: Int = 0,        // -15..+6 dB
-    var eq: IntArray = IntArray(15), // -24..+24 (buoc 0.5dB)
-    var autoEqOn: Int = 0,
-    var autoEqText: String = "",
-    // Phan kenh L / R tu do
-    var chMode: Int = 0,     // 0: Stereo | 1: 2-Way tu do
-    var roleL: Int = 1,      // 0:Full 1:Sub/Bass 2:Mid-Bass 3:Mid-Treb 4:Treb 5:Tat
-    var roleR: Int = 3,
-    var hpL: Int = 38, var lpL: Int = 150,
-    var hpR: Int = 150, var lpR: Int = 18000,
-    var slpL: Int = 24, var slpR: Int = 24,
-    var gainL: Int = 0, var gainR: Int = 0,
-    var muteL: Int = 0, var muteR: Int = 0,
-    var bal: Int = 0,        // -10..+10
-    // Dynamics 4-Band MBC & Limiter
-    var mbcOn: Int = 1,
-    var mbcSub: Int = 35, var mbcBass: Int = 30, var mbcMid: Int = 15, var mbcHigh: Int = 15,
-    var limOn: Int = 1, var limThr: Int = -1, var limRel: Int = 60,
-    // Auto-Profile theo thiet bi Bluetooth
-    var autoProf: Int = 1
+    var bypass: Int = 0, var attachMode: Int = 0,
+    var bx: Int = 0, var by: Int = 0,
+    var activeVol: Int = 1, var activeStr: Int = 65,
+    var punch: Int = 25, var vocal: Int = 1, var pre: Int = 0,
+    var eq: IntArray = IntArray(15),
+    var autoEqOn: Int = 0, var autoEqText: String = "",
+    var chMode: Int = 0, var roleL: Int = 1, var roleR: Int = 3,
+    var hpL: Int = 38, var lpL: Int = 150, var hpR: Int = 150, var lpR: Int = 18000,
+    var slpL: Int = 24, var slpR: Int = 24, var gainL: Int = 0, var gainR: Int = 0,
+    var muteL: Int = 0, var muteR: Int = 0, var bal: Int = 0,
+    var mbcOn: Int = 1, var mbcSub: Int = 35, var mbcBass: Int = 30, var mbcMid: Int = 15, var mbcHigh: Int = 15,
+    var limOn: Int = 1, var limThr: Int = -1, var limRel: Int = 60, var autoProf: Int = 1
 ) {
-    fun copy(): DspV2Cfg = DspV2Cfg(
+    fun copy() = DspV2Cfg(
         bypass, attachMode, bx, by, activeVol, activeStr, punch, vocal, pre, eq.copyOf(),
         autoEqOn, autoEqText, chMode, roleL, roleR, hpL, lpL, hpR, lpR, slpL, slpR,
         gainL, gainR, muteL, muteR, bal, mbcOn, mbcSub, mbcBass, mbcMid, mbcHigh,
@@ -46,21 +30,9 @@ class DspV2Cfg(
 }
 
 object DspV2Store {
-    val EQ15 = doubleArrayOf(
-        31.0, 50.0, 80.0, 125.0, 200.0, 315.0, 500.0, 800.0,
-        1250.0, 2000.0, 3150.0, 5000.0, 8000.0, 12500.0, 16000.0
-    )
-    // 32 tan so cat tren cho DynamicsProcessing (tang dan nghiem ngat)
-    val CUT32 = floatArrayOf(
-        28f, 35f, 44f, 55f, 69f, 86f, 108f, 135f,
-        170f, 212f, 266f, 333f, 417f, 522f, 654f, 819f,
-        1025f, 1284f, 1608f, 2013f, 2521f, 3157f, 3953f, 4950f,
-        6199f, 7762f, 9720f, 12171f, 15241f, 17500f, 19000f, 20000f
-    )
-    val CTR32 = DoubleArray(32) { i ->
-        val lo = if (i == 0) 20.0 else CUT32[i - 1].toDouble()
-        sqrt(lo * CUT32[i].toDouble())
-    }
+    val EQ15 = doubleArrayOf(31.0,50.0,80.0,125.0,200.0,315.0,500.0,800.0,1250.0,2000.0,3150.0,5000.0,8000.0,12500.0,16000.0)
+    val CUT32 = floatArrayOf(28f,35f,44f,55f,69f,86f,108f,135f,170f,212f,266f,333f,417f,522f,654f,819f,1025f,1284f,1608f,2013f,2521f,3157f,3953f,4950f,6199f,7762f,9720f,12171f,15241f,17500f,19000f,20000f)
+    val CTR32 = DoubleArray(32) { i -> sqrt((if (i == 0) 20.0 else CUT32[i - 1].toDouble()) * CUT32[i].toDouble()) }
     val MBC4 = floatArrayOf(90f, 300f, 3500f, 20000f)
 
     private val lock = Any()
@@ -70,9 +42,9 @@ object DspV2Store {
     @Volatile var devKey = "BUILTIN"
     @Volatile var devName = "Loa điện thoại"
     @Volatile var dspStatus = "Đang khởi động..."
-    @Volatile var testMode = 0   // 0:Tat 1:Sin 2:Pink 3:Sweep
+    @Volatile var testMode = 0
     @Volatile var testFreq = 200
-    @Volatile var testCh = 0     // 0:Ca 2 1:Chi L 2:Chi R
+    @Volatile var testCh = 0
     @Volatile var onChanged: (() -> Unit)? = null
 
     private var parsedPeq = emptyList<PeqFilter>()
@@ -80,7 +52,7 @@ object DspV2Store {
     private val devMap = LinkedHashMap<String, Int>()
     private val devLabels = LinkedHashMap<String, String>()
 
-    fun defPreset(idx: Int): DspV2Cfg = when (idx) {
+    fun defPreset(idx: Int) = when (idx) {
         0 -> DspV2Cfg(bx = -10, by = 15, activeVol = 1, activeStr = 65, punch = 25, vocal = 1, chMode = 0)
         1 -> DspV2Cfg(bx = 15, by = 10, activeVol = 1, activeStr = 55, punch = 15, vocal = 1, chMode = 0)
         2 -> DspV2Cfg(bx = -25, by = 45, activeVol = 1, activeStr = 80, punch = 55, vocal = 0, mbcSub = 55, mbcBass = 45, chMode = 0)
@@ -91,54 +63,39 @@ object DspV2Store {
 
     fun init(ctx: Context) {
         val sp = ctx.getSharedPreferences("trong_dsp_v2", Context.MODE_PRIVATE)
-        loadDevMap(sp.getString("devmap", "{}") ?: "{}")
-        loadPreset(ctx, sp.getInt("lp", 0), notify = false)
-    }
-
-    private fun loadDevMap(raw: String) {
         devMap.clear(); devLabels.clear()
         try {
-            val o = JSONObject(raw)
+            val o = JSONObject(sp.getString("devmap", "{}") ?: "{}")
             val it = o.keys()
             while (it.hasNext()) {
-                val k = it.next()
-                val v = o.optJSONObject(k)
-                if (v != null) {
-                    devMap[k] = v.optInt("p", 0).coerceIn(0, 5)
-                    devLabels[k] = v.optString("n", k)
-                }
+                val k = it.next(); val v = o.optJSONObject(k) ?: continue
+                devMap[k] = v.optInt("p", 0).coerceIn(0, 5); devLabels[k] = v.optString("n", k)
             }
         } catch (_: Exception) {}
+        loadPreset(ctx, sp.getInt("lp", 0), false)
     }
 
     private fun saveDevMap(ctx: Context) {
         val o = JSONObject()
-        for ((k, p) in devMap) {
-            o.put(k, JSONObject().put("p", p).put("n", devLabels[k] ?: k))
-        }
-        ctx.getSharedPreferences("trong_dsp_v2", Context.MODE_PRIVATE)
-            .edit().putString("devmap", o.toString()).apply()
+        for ((k, p) in devMap) o.put(k, JSONObject().put("p", p).put("n", devLabels[k] ?: k))
+        ctx.getSharedPreferences("trong_dsp_v2", Context.MODE_PRIVATE).edit().putString("devmap", o.toString()).apply()
     }
 
     fun bindCurrentDevice(ctx: Context, presetIdx: Int) {
         val p = presetIdx.coerceIn(0, 5)
-        devMap[devKey] = p
-        devLabels[devKey] = devName
-        saveDevMap(ctx)
-        savePreset(ctx, p)
+        devMap[devKey] = p; devLabels[devKey] = devName
+        saveDevMap(ctx); savePreset(ctx, p)
     }
 
     fun unbindDevice(ctx: Context, key: String) {
-        devMap.remove(key); devLabels.remove(key)
-        saveDevMap(ctx)
+        devMap.remove(key); devLabels.remove(key); saveDevMap(ctx)
     }
 
     fun onDeviceChanged(ctx: Context, key: String, name: String) {
         devKey = key; devName = name
-        val auto = synchronized(lock) { cfg.autoProf == 1 }
-        if (auto && devMap.containsKey(key)) {
+        if (synchronized(lock) { cfg.autoProf == 1 } && devMap.containsKey(key)) {
             val p = devMap[key] ?: 0
-            if (p != curP) loadPreset(ctx, p, notify = true)
+            if (p != curP) loadPreset(ctx, p, true)
         }
     }
 
@@ -146,71 +103,53 @@ object DspV2Store {
         val p = idx.coerceIn(0, 5); curP = p
         val c = synchronized(lock) { cfg.copy() }
         val o = JSONObject().apply {
-            put("bypass", c.bypass); put("attachMode", c.attachMode)
-            put("bx", c.bx); put("by", c.by); put("activeVol", c.activeVol); put("activeStr", c.activeStr)
-            put("punch", c.punch); put("vocal", c.vocal); put("pre", c.pre)
-            val eqA = JSONArray(); c.eq.forEach { eqA.put(it) }; put("eq", eqA)
+            put("bypass", c.bypass); put("attachMode", c.attachMode); put("bx", c.bx); put("by", c.by)
+            put("activeVol", c.activeVol); put("activeStr", c.activeStr); put("punch", c.punch); put("vocal", c.vocal); put("pre", c.pre)
+            put("eq", JSONArray().apply { c.eq.forEach { this.put(it) } })
             put("autoEqOn", c.autoEqOn); put("autoEqText", c.autoEqText)
             put("chMode", c.chMode); put("roleL", c.roleL); put("roleR", c.roleR)
             put("hpL", c.hpL); put("lpL", c.lpL); put("hpR", c.hpR); put("lpR", c.lpR)
             put("slpL", c.slpL); put("slpR", c.slpR); put("gainL", c.gainL); put("gainR", c.gainR)
             put("muteL", c.muteL); put("muteR", c.muteR); put("bal", c.bal)
-            put("mbcOn", c.mbcOn); put("mbcSub", c.mbcSub); put("mbcBass", c.mbcBass)
-            put("mbcMid", c.mbcMid); put("mbcHigh", c.mbcHigh)
-            put("limOn", c.limOn); put("limThr", c.limThr); put("limRel", c.limRel)
-            put("autoProf", c.autoProf)
+            put("mbcOn", c.mbcOn); put("mbcSub", c.mbcSub); put("mbcBass", c.mbcBass); put("mbcMid", c.mbcMid); put("mbcHigh", c.mbcHigh)
+            put("limOn", c.limOn); put("limThr", c.limThr); put("limRel", c.limRel); put("autoProf", c.autoProf)
         }
-        ctx.getSharedPreferences("trong_dsp_v2", Context.MODE_PRIVATE).edit()
-            .putString("p$p", o.toString()).putInt("lp", p).apply()
+        ctx.getSharedPreferences("trong_dsp_v2", Context.MODE_PRIVATE).edit().putString("p$p", o.toString()).putInt("lp", p).apply()
     }
 
     fun loadPreset(ctx: Context, idx: Int, notify: Boolean = true) {
         val p = idx.coerceIn(0, 5); curP = p
         val raw = ctx.getSharedPreferences("trong_dsp_v2", Context.MODE_PRIVATE).getString("p$p", null)
         val c = defPreset(p)
-        if (raw != null) {
-            try {
-                val o = JSONObject(raw)
-                c.bypass = o.optInt("bypass", c.bypass)
-                c.attachMode = o.optInt("attachMode", c.attachMode)
-                c.bx = o.optInt("bx", c.bx); c.by = o.optInt("by", c.by)
-                c.activeVol = o.optInt("activeVol", c.activeVol); c.activeStr = o.optInt("activeStr", c.activeStr)
-                c.punch = o.optInt("punch", c.punch); c.vocal = o.optInt("vocal", c.vocal)
-                c.pre = o.optInt("pre", c.pre)
-                val eqA = o.optJSONArray("eq")
-                if (eqA != null) for (i in 0 until min(15, eqA.length())) c.eq[i] = eqA.optInt(i, 0)
-                c.autoEqOn = o.optInt("autoEqOn", c.autoEqOn)
-                c.autoEqText = o.optString("autoEqText", "")
-                c.chMode = o.optInt("chMode", c.chMode)
-                c.roleL = o.optInt("roleL", c.roleL); c.roleR = o.optInt("roleR", c.roleR)
-                c.hpL = o.optInt("hpL", c.hpL); c.lpL = o.optInt("lpL", c.lpL)
-                c.hpR = o.optInt("hpR", c.hpR); c.lpR = o.optInt("lpR", c.lpR)
-                c.slpL = o.optInt("slpL", c.slpL); c.slpR = o.optInt("slpR", c.slpR)
-                c.gainL = o.optInt("gainL", c.gainL); c.gainR = o.optInt("gainR", c.gainR)
-                c.muteL = o.optInt("muteL", c.muteL); c.muteR = o.optInt("muteR", c.muteR)
-                c.bal = o.optInt("bal", c.bal)
-                c.mbcOn = o.optInt("mbcOn", c.mbcOn)
-                c.mbcSub = o.optInt("mbcSub", c.mbcSub); c.mbcBass = o.optInt("mbcBass", c.mbcBass)
-                c.mbcMid = o.optInt("mbcMid", c.mbcMid); c.mbcHigh = o.optInt("mbcHigh", c.mbcHigh)
-                c.limOn = o.optInt("limOn", c.limOn); c.limThr = o.optInt("limThr", c.limThr)
-                c.limRel = o.optInt("limRel", c.limRel); c.autoProf = o.optInt("autoProf", c.autoProf)
-            } catch (_: Exception) {}
-        }
-        synchronized(lock) {
-            cfg = c
-            parseAutoEq(c.autoEqText)
-        }
+        if (raw != null) try {
+            val o = JSONObject(raw)
+            c.bypass = o.optInt("bypass", c.bypass); c.attachMode = o.optInt("attachMode", c.attachMode)
+            c.bx = o.optInt("bx", c.bx); c.by = o.optInt("by", c.by)
+            c.activeVol = o.optInt("activeVol", c.activeVol); c.activeStr = o.optInt("activeStr", c.activeStr)
+            c.punch = o.optInt("punch", c.punch); c.vocal = o.optInt("vocal", c.vocal); c.pre = o.optInt("pre", c.pre)
+            o.optJSONArray("eq")?.let { a -> for (i in 0 until min(15, a.length())) c.eq[i] = a.optInt(i, 0) }
+            c.autoEqOn = o.optInt("autoEqOn", c.autoEqOn); c.autoEqText = o.optString("autoEqText", "")
+            c.chMode = o.optInt("chMode", c.chMode); c.roleL = o.optInt("roleL", c.roleL); c.roleR = o.optInt("roleR", c.roleR)
+            c.hpL = o.optInt("hpL", c.hpL); c.lpL = o.optInt("lpL", c.lpL); c.hpR = o.optInt("hpR", c.hpR); c.lpR = o.optInt("lpR", c.lpR)
+            c.slpL = o.optInt("slpL", c.slpL); c.slpR = o.optInt("slpR", c.slpR); c.gainL = o.optInt("gainL", c.gainL); c.gainR = o.optInt("gainR", c.gainR)
+            c.muteL = o.optInt("muteL", c.muteL); c.muteR = o.optInt("muteR", c.muteR); c.bal = o.optInt("bal", c.bal)
+            c.mbcOn = o.optInt("mbcOn", c.mbcOn); c.mbcSub = o.optInt("mbcSub", c.mbcSub); c.mbcBass = o.optInt("mbcBass", c.mbcBass)
+            c.mbcMid = o.optInt("mbcMid", c.mbcMid); c.mbcHigh = o.optInt("mbcHigh", c.mbcHigh)
+            c.limOn = o.optInt("limOn", c.limOn); c.limThr = o.optInt("limThr", c.limThr); c.limRel = o.optInt("limRel", c.limRel)
+            c.autoProf = o.optInt("autoProf", c.autoProf)
+        } catch (_: Exception) {}
+        synchronized(lock) { cfg = c; parseAutoEq(c.autoEqText) }
         if (notify) onChanged?.invoke()
     }
 
     fun swapLR() {
         synchronized(lock) {
-            val tR = cfg.roleL; cfg.roleL = cfg.roleR; cfg.roleR = tR
-            val tH = cfg.hpL; cfg.hpL = cfg.hpR; cfg.hpR = tH
-            val tL = cfg.lpL; cfg.lpL = cfg.lpR; cfg.lpR = tL
-            val tS = cfg.slpL; cfg.slpL = cfg.slpR; cfg.slpR = tS
-            val tG = cfg.gainL; cfg.gainL = cfg.gainR; cfg.gainR = tG
-            val tM = cfg.muteL; cfg.muteL = cfg.muteR; cfg.muteR = tM
+            cfg.roleL = cfg.roleR.also { cfg.roleR = cfg.roleL }
+            cfg.hpL = cfg.hpR.also { cfg.hpR = cfg.hpL }
+            cfg.lpL = cfg.lpR.also { cfg.lpR = cfg.lpL }
+            cfg.slpL = cfg.slpR.also { cfg.slpR = cfg.slpL }
+            cfg.gainL = cfg.gainR.also { cfg.gainR = cfg.gainL }
+            cfg.muteL = cfg.muteR.also { cfg.muteR = cfg.muteL }
         }
         onChanged?.invoke()
     }
@@ -220,10 +159,8 @@ object DspV2Store {
         if (k == "testFreq") { testFreq = (v.toIntOrNull() ?: 200).coerceIn(25, 16000); onChanged?.invoke(); return }
         if (k == "testCh") { testCh = (v.toIntOrNull() ?: 0).coerceIn(0, 2); onChanged?.invoke(); return }
         synchronized(lock) {
-            if (k == "autoEqText") {
-                cfg.autoEqText = v
-                parseAutoEq(v)
-            } else {
+            if (k == "autoEqText") { cfg.autoEqText = v; parseAutoEq(v) }
+            else {
                 val iv = v.toIntOrNull() ?: 0
                 when {
                     k == "bypass" -> cfg.bypass = if (iv != 0) 1 else 0
@@ -259,13 +196,8 @@ object DspV2Store {
                     k == "limThr" -> cfg.limThr = iv.coerceIn(-12, 0)
                     k == "limRel" -> cfg.limRel = iv.coerceIn(10, 300)
                     k == "autoProf" -> cfg.autoProf = if (iv != 0) 1 else 0
-                    k == "eqall" -> v.split(",").forEachIndexed { i, s ->
-                        if (i < 15) cfg.eq[i] = (s.toIntOrNull() ?: 0).coerceIn(-24, 24)
-                    }
-                    k.startsWith("eq") -> {
-                        val idx = k.substring(2).toIntOrNull() ?: -1
-                        if (idx in 0..14) cfg.eq[idx] = iv.coerceIn(-24, 24)
-                    }
+                    k == "eqall" -> v.split(",").forEachIndexed { i, s -> if (i < 15) cfg.eq[i] = (s.toIntOrNull() ?: 0).coerceIn(-24, 24) }
+                    k.startsWith("eq") -> (k.substring(2).toIntOrNull() ?: -1).let { if (it in 0..14) cfg.eq[it] = iv.coerceIn(-24, 24) }
                 }
             }
         }
@@ -273,79 +205,39 @@ object DspV2Store {
     }
 
     private fun parseAutoEq(text: String) {
-        val peqs = ArrayList<PeqFilter>()
-        val pts = ArrayList<Pair<Double, Double>>()
-        val rePeq = Regex("""(?i)(PK|LSC|LS|HSC|HS)\s+Fc\s+([\d.]+)\s*Hz\s+Gain\s+([-+]?[\d.]+)\s*dB\s+Q\s+([\d.]+)""")
+        val peqs = ArrayList<PeqFilter>(); val pts = ArrayList<Pair<Double, Double>>()
+        val re = Regex("""(?i)(PK|LSC|LS|HSC|HS)\s+Fc\s+([\d.]+)\s*Hz\s+Gain\s+([-+]?[\d.]+)\s*dB\s+Q\s+([\d.]+)""")
         for (line in text.lines()) {
-            val trim = line.trim()
-            if (trim.startsWith("GraphicEQ:", ignoreCase = true)) {
-                val body = trim.substringAfter(":")
-                for (tok in body.split(";")) {
-                    val parts = tok.trim().split(Regex("""\s+"""))
-                    if (parts.size >= 2) {
-                        val f = parts[0].toDoubleOrNull(); val g = parts[1].toDoubleOrNull()
+            val t = line.trim()
+            if (t.startsWith("GraphicEQ:", true)) {
+                for (tok in t.substringAfter(":").split(";")) {
+                    val ps = tok.trim().split(Regex("""\s+"""))
+                    if (ps.size >= 2) {
+                        val f = ps[0].toDoubleOrNull(); val g = ps[1].toDoubleOrNull()
                         if (f != null && g != null) pts.add(f to g)
                     }
                 }
-            } else {
-                val m = rePeq.find(trim)
-                if (m != null) {
-                    val tp = when (m.groupValues[1].uppercase()) {
-                        "LS", "LSC" -> 1
-                        "HS", "HSC" -> 2
-                        else -> 0
-                    }
-                    val fc = m.groupValues[2].toDoubleOrNull() ?: continue
-                    val g = m.groupValues[3].toDoubleOrNull() ?: continue
-                    val q = m.groupValues[4].toDoubleOrNull() ?: 1.41
-                    peqs.add(PeqFilter(tp, fc, g, q.coerceIn(0.2, 18.0)))
-                }
+            } else re.find(t)?.let { m ->
+                val tp = when (m.groupValues[1].uppercase()) { "LS", "LSC" -> 1; "HS", "HSC" -> 2; else -> 0 }
+                val fc = m.groupValues[2].toDoubleOrNull() ?: return@let
+                val g = m.groupValues[3].toDoubleOrNull() ?: return@let
+                val q = (m.groupValues[4].toDoubleOrNull() ?: 1.41).coerceIn(0.2, 18.0)
+                peqs.add(PeqFilter(tp, fc, g, q))
             }
         }
-        parsedPeq = peqs
-        parsedGraph = pts.sortedBy { it.first }
+        parsedPeq = peqs; parsedGraph = pts.sortedBy { it.first }
     }
 
-    private fun peakDb(f: Double, fc: Double, g: Double, q: Double): Double {
-        if (abs(g) < 0.05) return 0.0
-        val u = ln(f / fc) / ln(2.0) // octaves
-        val bw = 1.0 / (q.coerceAtLeast(0.25))
-        return g / (1.0 + (u / (bw * 0.72)).pow(2.0))
-    }
-
-    private fun lowShelfDb(f: Double, fc: Double, g: Double): Double {
-        if (abs(g) < 0.05) return 0.0
-        val r = (f / fc).pow(2.2)
-        return g / (1.0 + r)
-    }
-
-    private fun highShelfDb(f: Double, fc: Double, g: Double): Double {
-        if (abs(g) < 0.05) return 0.0
-        val r = (fc / f).pow(2.2)
-        return g / (1.0 + r)
-    }
-
-    private fun hpfDb(f: Double, fc: Double, slope: Int): Double {
-        if (fc <= 20.0) return 0.0
-        val r = (fc / f).pow(4.0)
-        return (if (slope == 24) -20.0 else -10.0) * log10(1.0 + r)
-    }
-
-    private fun lpfDb(f: Double, fc: Double, slope: Int): Double {
-        if (fc >= 18000.0) return 0.0
-        val r = (f / fc).pow(4.0)
-        return (if (slope == 24) -20.0 else -10.0) * log10(1.0 + r)
-    }
+    private fun pk(f: Double, fc: Double, g: Double, q: Double) =
+        if (abs(g) < 0.05) 0.0 else g / (1.0 + ((ln(f / fc) / ln(2.0)) / (0.72 / q.coerceAtLeast(0.25))).pow(2.0))
+    private fun ls(f: Double, fc: Double, g: Double) = if (abs(g) < 0.05) 0.0 else g / (1.0 + (f / fc).pow(2.2))
+    private fun hs(f: Double, fc: Double, g: Double) = if (abs(g) < 0.05) 0.0 else g / (1.0 + (fc / f).pow(2.2))
+    private fun hpf(f: Double, fc: Double, slp: Int) = if (fc <= 20.0) 0.0 else (if (slp == 24) -20.0 else -10.0) * log10(1.0 + (fc / f).pow(4.0))
+    private fun lpf(f: Double, fc: Double, slp: Int) = if (fc >= 18000.0) 0.0 else (if (slp == 24) -20.0 else -10.0) * log10(1.0 + (f / fc).pow(4.0))
 
     private fun autoEqDb(f: Double): Double {
         var sum = 0.0
-        for (p in parsedPeq) {
-            sum += when (p.type) {
-                1 -> lowShelfDb(f, p.fc, p.gain)
-                2 -> highShelfDb(f, p.fc, p.gain)
-                else -> peakDb(f, p.fc, p.gain, p.q)
-            }
-        }
+        for (p in parsedPeq) sum += when (p.type) { 1 -> ls(f, p.fc, p.gain); 2 -> hs(f, p.fc, p.gain); else -> pk(f, p.fc, p.gain, p.q) }
         if (parsedGraph.size >= 2) {
             val pts = parsedGraph
             sum += when {
@@ -353,12 +245,9 @@ object DspV2Store {
                 f >= pts.last().first -> pts.last().second
                 else -> {
                     var res = 0.0
-                    for (i in 0 until pts.size - 1) {
-                        if (f >= pts[i].first && f <= pts[i + 1].first) {
-                            val t = (ln(f) - ln(pts[i].first)) / (ln(pts[i + 1].first) - ln(pts[i].first))
-                            res = pts[i].second + (pts[i + 1].second - pts[i].second) * t
-                            break
-                        }
+                    for (i in 0 until pts.size - 1) if (f >= pts[i].first && f <= pts[i + 1].first) {
+                        val t = (ln(f) - ln(pts[i].first)) / (ln(pts[i + 1].first) - ln(pts[i].first))
+                        res = pts[i].second + (pts[i + 1].second - pts[i].second) * t; break
                     }
                     res
                 }
@@ -367,38 +256,22 @@ object DspV2Store {
         return sum
     }
 
-    fun getSnapshot(): DspV2Cfg = synchronized(lock) { cfg.copy() }
+    fun getSnapshot() = synchronized(lock) { cfg.copy() }
 
     fun calcPreEq32(c: DspV2Cfg, curVolPct: Int): FloatArray {
         val out = FloatArray(32)
-        val tx = c.bx / 100.0; val ty = c.by / 100.0
-        val vNorm = curVolPct / 100.0
-        val aStr = c.activeStr / 100.0
-        // Bose Active Volume: nho -> tang tram + leng keng; rat to -> rut bot sub chong re
-        val lowBoost = if (c.activeVol == 1 && vNorm < 0.70) ((0.70 - vNorm) / 0.70).pow(1.4) * 7.5 * aStr else 0.0
-        val hiBoost  = if (c.activeVol == 1 && vNorm < 0.70) ((0.70 - vNorm) / 0.70).pow(1.4) * 4.0 * aStr else 0.0
-        val hiVolCut = if (c.activeVol == 1 && vNorm > 0.80) -((vNorm - 0.80) / 0.20) * 3.5 * aStr else 0.0
-        val punchDb = (c.punch / 100.0) * 5.5
-
+        val tx = c.bx / 100.0; val ty = c.by / 100.0; val vn = curVolPct / 100.0; val aS = c.activeStr / 100.0
+        val loB = if (c.activeVol == 1 && vn < 0.70) ((0.70 - vn) / 0.70).pow(1.4) * 7.5 * aS else 0.0
+        val hiB = if (c.activeVol == 1 && vn < 0.70) ((0.70 - vn) / 0.70).pow(1.4) * 4.0 * aS else 0.0
+        val hiC = if (c.activeVol == 1 && vn > 0.80) -((vn - 0.80) / 0.20) * 3.5 * aS else 0.0
+        val pDb = (c.punch / 100.0) * 5.5
         for (i in 0 until 32) {
-            val f = CTR32[i]
-            var g = 0.0
-            for (b in 0 until 15) if (c.eq[b] != 0) g += peakDb(f, EQ15[b], c.eq[b] * 0.5, 2.2)
-            if (c.bx != 0 || c.by != 0) {
-                g += lowShelfDb(f, 220.0, -4.5 * tx + 4.5 * ty)
-                g += peakDb(f, 1100.0, -3.0 * ty, 0.9)
-                g += highShelfDb(f, 3800.0, 4.5 * tx + 4.0 * ty)
-            }
-            if (c.activeVol == 1) {
-                g += lowShelfDb(f, 85.0, lowBoost)
-                g += highShelfDb(f, 9500.0, hiBoost)
-                if (hiVolCut < -0.05) g += lowShelfDb(f, 65.0, hiVolCut)
-            }
-            if (punchDb > 0.05) g += peakDb(f, 72.0, punchDb, 1.1)
-            if (c.vocal == 1) {
-                g += peakDb(f, 3200.0, -2.2, 1.6)
-                g += peakDb(f, 240.0, 1.4, 1.2)
-            }
+            val f = CTR32[i]; var g = 0.0
+            for (b in 0 until 15) if (c.eq[b] != 0) g += pk(f, EQ15[b], c.eq[b] * 0.5, 2.2)
+            if (c.bx != 0 || c.by != 0) g += ls(f, 220.0, -4.5 * tx + 4.5 * ty) + pk(f, 1100.0, -3.0 * ty, 0.9) + hs(f, 3800.0, 4.5 * tx + 4.0 * ty)
+            if (c.activeVol == 1) { g += ls(f, 85.0, loB) + hs(f, 9500.0, hiB); if (hiC < -0.05) g += ls(f, 65.0, hiC) }
+            if (pDb > 0.05) g += pk(f, 72.0, pDb, 1.1)
+            if (c.vocal == 1) g += pk(f, 3200.0, -2.2, 1.6) + pk(f, 240.0, 1.4, 1.2)
             if (c.autoEqOn == 1) g += autoEqDb(f)
             out[i] = g.toFloat().coerceIn(-24f, 18f)
         }
@@ -409,21 +282,50 @@ object DspV2Store {
         val out = FloatArray(32)
         val balDb = if (ch == 0 && c.bal > 0) -c.bal * 1.5 else if (ch == 1 && c.bal < 0) c.bal * 1.5 else 0.0
         if (c.chMode == 0) {
-            val muted = (ch == 0 && c.muteL == 1) || (ch == 1 && c.muteR == 1)
-            for (i in 0 until 32) out[i] = if (muted) -48f else balDb.toFloat().coerceIn(-24f, 6f)
-            return out to muted
+            val mu = (ch == 0 && c.muteL == 1) || (ch == 1 && c.muteR == 1)
+            for (i in 0 until 32) out[i] = if (mu) -48f else balDb.toFloat().coerceIn(-24f, 6f)
+            return out to mu
         }
         val role = if (ch == 0) c.roleL else c.roleR
         val hp = (if (ch == 0) c.hpL else c.hpR).toDouble()
         val lp = (if (ch == 0) c.lpL else c.lpR).toDouble()
         val slp = if (ch == 0) c.slpL else c.slpR
         val gCh = (if (ch == 0) c.gainL else c.gainR).toDouble()
-        val muted = (role == 5) || (ch == 0 && c.muteL == 1) || (ch == 1 && c.muteR == 1)
-        if (muted) {
-            for (i in 0 until 32) out[i] = -48f
-            return out to true
-        }
+        val mu = (role == 5) || (ch == 0 && c.muteL == 1) || (ch == 1 && c.muteR == 1)
+        if (mu) { for (i in 0 until 32) out[i] = -48f; return out to true }
         for (i in 0 until 32) {
             val f = CTR32[i]
             var g = gCh + balDb
-        
+            if (role in 1..4) g += hpf(f, hp, slp) + lpf(f, lp, slp)
+            out[i] = g.toFloat().coerceIn(-48f, 12f)
+        }
+        return out to false
+    }
+
+    fun getStateJson(): String {
+        val c = getSnapshot()
+        val pre32 = calcPreEq32(c, volPct)
+        val (pL, mL) = calcPostEq32(c, 0); val (pR, mR) = calcPostEq32(c, 1)
+        return JSONObject().apply {
+            put("bypass", c.bypass); put("attachMode", c.attachMode); put("bx", c.bx); put("by", c.by)
+            put("activeVol", c.activeVol); put("activeStr", c.activeStr); put("punch", c.punch); put("vocal", c.vocal); put("pre", c.pre)
+            put("eq", JSONArray().apply { c.eq.forEach { this.put(it) } })
+            put("autoEqOn", c.autoEqOn); put("autoEqText", c.autoEqText); put("autoEqCnt", parsedPeq.size + parsedGraph.size)
+            put("chMode", c.chMode); put("roleL", c.roleL); put("roleR", c.roleR)
+            put("hpL", c.hpL); put("lpL", c.lpL); put("hpR", c.hpR); put("lpR", c.lpR)
+            put("slpL", c.slpL); put("slpR", c.slpR); put("gainL", c.gainL); put("gainR", c.gainR)
+            put("muteL", c.muteL); put("muteR", c.muteR); put("bal", c.bal)
+            put("mbcOn", c.mbcOn); put("mbcSub", c.mbcSub); put("mbcBass", c.mbcBass); put("mbcMid", c.mbcMid); put("mbcHigh", c.mbcHigh)
+            put("limOn", c.limOn); put("limThr", c.limThr); put("limRel", c.limRel); put("autoProf", c.autoProf); put("p", curP)
+            put("volPct", volPct); put("devKey", devKey); put("devName", devName); put("status", dspStatus)
+            put("testMode", testMode); put("testFreq", testFreq); put("testCh", testCh)
+            val cL = JSONArray(); val cR = JSONArray()
+            for (i in 0 until 32) {
+                cL.put(if (mL) -48.0 else (pre32[i] + pL[i] + c.pre).toDouble())
+                cR.put(if (mR) -48.0 else (pre32[i] + pR[i] + c.pre).toDouble())
+            }
+            put("curveL", cL); put("curveR", cR)
+            put("devs", JSONArray().apply { for ((k, pIdx) in devMap) this.put(JSONObject().put("k", k).put("n", devLabels[k] ?: k).put("p", pIdx)) })
+        }.toString()
+    }
+}
