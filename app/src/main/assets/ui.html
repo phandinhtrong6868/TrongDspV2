@@ -5,7 +5,6 @@
 body{background:#0b0e14;color:#e6ecf5;padding:9px 9px 74px;display:flex;justify-content:center}
 .w{width:100%;max-width:480px}.c{background:#141923;border:1px solid #242c3d;border-radius:14px;padding:11px;margin-bottom:9px}
 .h{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px}.t{font-size:12px;font-weight:700;letter-spacing:.3px;color:#dce4f2}
-.bg{font-size:10px;padding:3px 8px;border-radius:99px;background:#1c2433;color:#8fa0bc;font-weight:700}.bg.on{background:#0f2e22;color:#00e699}.bg.rd{background:#451218;color:#ff5c6c}
 canvas{display:block;border-radius:10px}
 .gr{width:100%;height:142px;background:#0b0e14;border:1px solid #202838}
 #pad{width:242px;height:242px;margin:2px auto 8px;background:#0b0e14;border:1px solid #253047;border-radius:50%;touch-action:none}
@@ -23,9 +22,10 @@ select,textarea{width:100%;background:#0b0e14;border:1px solid #2a3449;border-ra
 .fl{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.slR{display:flex;align-items:center;gap:6px}
 .tab{display:none}.tab.act{display:block}
 .nav{position:fixed;bottom:0;left:0;right:0;background:#101520;border-top:1px solid #242c3d;display:grid;grid-template-columns:repeat(5,1fr);padding:6px 4px 8px;z-index:99}
-.nb{background:none;border:none;color:#7e8da8;font-size:10px;font-weight:700;padding:5px 2px;border-radius:8px;cursor:pointer}
-.nb.act{color:#00ffb0;background:#0d2a21}
+.nb{background:none;border:none;color:#7e8da8;font-size:10px;font-weight:700;padding:5px 2px;border-radius:8px;cursor:pointer}.nb.act{color:#00ffb0;background:#0d2a21}
 .dRow{display:flex;justify-content:space-between;align-items:center;padding:7px 8px;background:#0e121b;border:1px solid #202838;border-radius:8px;margin-bottom:6px;font-size:11px}
+.pBar{width:100%;height:6px;background:#1c2433;border-radius:99px;overflow:hidden;margin:6px 0}.pFill{height:100%;width:0%;background:#00e699;transition:width .25s}
+.lbS{font-size:10px;color:#8fa0bc;margin-bottom:3px;font-weight:600}
 </style></head><body><div class="w">
 
 <div class="c" style="padding:9px 11px">
@@ -86,48 +86,130 @@ select,textarea{width:100%;background:#0b0e14;border:1px solid #2a3449;border-ra
   </div>
 </div>
 
-<!-- TAB 3: PHAN KENH L/R TU DO (DO MACH LOA CU) -->
+<!-- TAB 3: PHAN KENH L/R & BAT/TAT TUNG BEN -->
 <div class="tab" id="tab2">
   <div class="c">
-    <div class="h"><div class="t">CHẾ ĐỘ PHÂN KÊNH L / R (ĐỘ MẠCH LOA CŨ)</div><button class="b on" onclick="svP()">Lưu P</button></div>
+    <div class="h"><div class="t">ĐIỀU KHIỂN KÊNH L / R & PHÂN TẦN LOA</div><button class="b on" onclick="svP()">Lưu P</button></div>
     <canvas class="gr" id="grXo" width="440" height="142" style="margin-bottom:8px"></canvas>
     <div class="g2" style="margin-bottom:7px">
-      <button class="b" id="cm0" onclick="sV('chMode',0)">STEREO (Tai nghe/BT)</button>
-      <button class="b" id="cm1" onclick="sV('chMode',1)">2-WAY TỰ DO (Tách L/R)</button>
+      <button class="b" id="cm0" onclick="sV('chMode',0)">STEREO (Chỉnh L/R riêng)</button>
+      <button class="b" id="cm1" onclick="sV('chMode',1)">2-WAY TỰ DO (Cắt tần L/R)</button>
     </div>
-    <div id="xoQuick" class="g3">
-      <button class="b or" onclick="q2w(1)">L:Bass | R:Mid</button>
-      <button class="b bl" onclick="q2w(2)">L:Mid | R:Treb</button>
-      <button class="b on" onclick="doSwap()">⇄ Tráo L / R</button>
+    <div class="g2" style="margin-bottom:6px">
+      <button class="b on" onclick="doSwap()">⇄ Tráo Trái / Phải</button>
+      <button class="b" onclick="unmuteAll()">Mở tiếng cả 2 bên</button>
+    </div>
+    <div id="xoQuick" class="g2">
+      <button class="b or" onclick="q2w(1)">Mẫu: L Bass | R Mid</button>
+      <button class="b bl" onclick="q2w(2)">Mẫu: L Mid | R Treb</button>
     </div>
   </div>
 
-  <div class="c" id="xoBox">
+  <div class="c">
     <div class="g2">
       <div class="ch cL">
         <div class="h"><b style="font-size:11px;color:#ff9e4a">KÊNH TRÁI (L)</b><div class="fl"><button class="b" id="sL" onclick="solo(0)">SOLO</button><button class="b" id="mL" onclick="tog('muteL')">BẬT</button></div></div>
-        <div class="row"><select id="roleL" onchange="sV('roleL',+this.value)"><option value="0">Toàn dải (Full)</option><option value="1">Sub / Bass (LPF)</option><option value="2">Mid-Bass (HPF+LPF)</option><option value="3">Mid-Treb (HPF)</option><option value="4">Treb rời (HPF cao)</option><option value="5">Tắt kênh</option></select></div>
-        <div class="row" id="hpLB"><div class="l"><span>Cắt dưới HPF</span><b id="hpLT">38Hz</b></div><input type="range" id="hpL" min="0" max="1000" oninput="sV('hpL',s2f(+this.value))"></div>
-        <div class="row" id="lpLB"><div class="l"><span>Cắt trên LPF</span><b id="lpLT">150Hz</b></div><input type="range" id="lpL" min="0" max="1000" oninput="sV('lpL',s2f(+this.value))"></div>
-        <div class="row"><div class="l"><span>Độ dốc lọc</span><button class="b" id="slpLB" onclick="sV('slpL',S.slpL===24?12:24)">24dB</button></div></div>
-        <div class="row" style="margin:0"><div class="l"><span>Gain Trái (L)</span><b id="gLT">0 dB</b></div><input type="range" id="gainL" min="-12" max="6" oninput="sV('gainL',+this.value)"></div>
+        <div class="row"><div class="l"><span>Gain Trái (L)</span><b id="gLT">0 dB</b></div><input type="range" id="gainL" min="-12" max="6" oninput="sV('gainL',+this.value)"></div>
+        <div id="xoLOnly">
+          <div class="row"><select id="roleL" onchange="sV('roleL',+this.value)"><option value="0">Toàn dải (Full)</option><option value="1">Sub / Bass (LPF)</option><option value="2">Mid-Bass (HPF+LPF)</option><option value="3">Mid-Treb (HPF)</option><option value="4">Treb rời (HPF cao)</option><option value="5">Tắt kênh</option></select></div>
+          <div class="row" id="hpLB"><div class="l"><span>Cắt dưới HPF</span><b id="hpLT">38Hz</b></div><input type="range" id="hpL" min="0" max="1000" oninput="sV('hpL',s2f(+this.value))"></div>
+          <div class="row" id="lpLB"><div class="l"><span>Cắt trên LPF</span><b id="lpLT">150Hz</b></div><input type="range" id="lpL" min="0" max="1000" oninput="sV('lpL',s2f(+this.value))"></div>
+          <div class="row" style="margin:0"><div class="l"><span>Độ dốc lọc</span><button class="b" id="slpLB" onclick="sV('slpL',S.slpL===24?12:24)">24dB</button></div></div>
+        </div>
       </div>
 
       <div class="ch cR">
         <div class="h"><b style="font-size:11px;color:#5bc8ff">KÊNH PHẢI (R)</b><div class="fl"><button class="b" id="sR" onclick="solo(1)">SOLO</button><button class="b" id="mR" onclick="tog('muteR')">BẬT</button></div></div>
-        <div class="row"><select id="roleR" onchange="sV('roleR',+this.value)"><option value="0">Toàn dải (Full)</option><option value="1">Sub / Bass (LPF)</option><option value="2">Mid-Bass (HPF+LPF)</option><option value="3">Mid-Treb (HPF)</option><option value="4">Treb rời (HPF cao)</option><option value="5">Tắt kênh</option></select></div>
-        <div class="row" id="hpRB"><div class="l"><span>Cắt dưới HPF</span><b id="hpRT">150Hz</b></div><input type="range" id="hpR" min="0" max="1000" oninput="sV('hpR',s2f(+this.value))"></div>
-        <div class="row" id="lpRB"><div class="l"><span>Cắt trên LPF</span><b id="lpRT">18kHz</b></div><input type="range" id="lpR" min="0" max="1000" oninput="sV('lpR',s2f(+this.value))"></div>
-        <div class="row"><div class="l"><span>Độ dốc lọc</span><button class="b" id="slpRB" onclick="sV('slpR',S.slpR===24?12:24)">24dB</button></div></div>
-        <div class="row" style="margin:0"><div class="l"><span>Gain Phải (R)</span><b id="gRT">0 dB</b></div><input type="range" id="gainR" min="-12" max="6" oninput="sV('gainR',+this.value)"></div>
+        <div class="row"><div class="l"><span>Gain Phải (R)</span><b id="gRT">0 dB</b></div><input type="range" id="gainR" min="-12" max="6" oninput="sV('gainR',+this.value)"></div>
+        <div id="xoROnly">
+          <div class="row"><select id="roleR" onchange="sV('roleR',+this.value)"><option value="0">Toàn dải (Full)</option><option value="1">Sub / Bass (LPF)</option><option value="2">Mid-Bass (HPF+LPF)</option><option value="3">Mid-Treb (HPF)</option><option value="4">Treb rời (HPF cao)</option><option value="5">Tắt kênh</option></select></div>
+          <div class="row" id="hpRB"><div class="l"><span>Cắt dưới HPF</span><b id="hpRT">150Hz</b></div><input type="range" id="hpR" min="0" max="1000" oninput="sV('hpR',s2f(+this.value))"></div>
+          <div class="row" id="lpRB"><div class="l"><span>Cắt trên LPF</span><b id="lpRT">18kHz</b></div><input type="range" id="lpR" min="0" max="1000" oninput="sV('lpR',s2f(+this.value))"></div>
+          <div class="row" style="margin:0"><div class="l"><span>Độ dốc lọc</span><button class="b" id="slpRB" onclick="sV('slpR',S.slpR===24?12:24)">24dB</button></div></div>
+        </div>
       </div>
     </div>
-    <div style="font-size:10px;color:#7f8fa8;margin-top:8px">Mẹo: Chế độ toàn hệ thống tách dải L/R độc lập (không trộn Mono từ YouTube). Bấm <b>SOLO</b> từng bên để test riêng củ Bass hoặc củ Treb.</div>
+    <div style="font-size:10px;color:#7f8fa8;margin-top:8px">Bấm <b>BẬT/TẮT</b> hoặc <b>SOLO</b> để kiểm tra riêng từng củ loa ở cả chế độ Stereo lẫn 2-Way.</div>
   </div>
 </div>
 
-<!-- TAB 4: DYNAMICS 4-BAND MBC, LIMITER & SONG TEST -->
+<!-- TAB 4: DO MIC AUTO-TUNE, NEN 4-BAND & SONG TEST -->
 <div class="tab" id="tab3">
+  <div class="c">
+    <div class="h"><div class="t">ĐO MIC & TỰ CHỈNH PHÒNG / LOA (AUTO-TUNE)</div><button class="b" id="bCalOn" onclick="tog('calOn')">TẮT</button></div>
+    <canvas class="gr" id="grCal" width="440" height="135" style="margin-bottom:8px"></canvas>
+    <div style="font-size:10px;color:#8fa0bc;margin-bottom:8px">Đường <b style="color:#ffd54f">Vàng</b>: Đo gốc của loa/phòng • Đường <b style="color:#00e699">Xanh</b>: Sau khi tự chỉnh</div>
+
+    <div class="g2" style="margin-bottom:7px">
+      <div>
+        <div class="lbS">1. Kiểu đánh & Cách đo</div>
+        <select id="calPlay" onchange="sV('calPlay',+this.value)">
+          <option value="0">Stereo (Đo L rồi R)</option>
+          <option value="1">Mono (Loa 1 cục)</option>
+          <option value="2">2-Way Chủ động (L/R)</option>
+        </select>
+      </div>
+      <div>
+        <div class="lbS">2. Cấu trúc củ loa</div>
+        <select id="calSpk" onchange="sV('calSpk',+this.value)">
+          <option value="0">Mini / Toàn dải nhỏ</option>
+          <option value="1">2-Way (Mid-Bass + Treb)</option>
+          <option value="2">2.1 (Toàn dải + Sub)</option>
+          <option value="3">2.1 (Mid-Treb + Sub)</option>
+          <option value="4">3-Way (Treb-Mid-Bass)</option>
+        </select>
+      </div>
+      <div>
+        <div class="lbS">3. Kiểu thùng loa</div>
+        <select id="calBox" onchange="sV('calBox',+this.value)">
+          <option value="0">Thùng kín (Sealed)</option>
+          <option value="1">Ống thông hơi (Reflex)</option>
+          <option value="2">Màng cộng hưởng (PR)</option>
+          <option value="3">Để trần / Hở lưng</option>
+        </select>
+      </div>
+      <div>
+        <div class="lbS">4. Cỡ củ trầm chính</div>
+        <select id="calSize" onchange="sV('calSize',+this.value)">
+          <option value="0">Mini (&lt; 2.5" / 4–6cm)</option>
+          <option value="1">Vừa (3–4" / 7.5–10cm)</option>
+          <option value="2">Lớn (≥ 5" / ≥ 12cm)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="lbS">5. Tình trạng Mạch công suất & Nguồn</div>
+      <select id="calAmp" onchange="sV('calAmp',+this.value)">
+        <option value="0">Mạch / Nguồn yếu (chống sập nguồn, siết nén)</option>
+        <option value="1">Cân đối (chạy chuẩn tự nhiên)</option>
+        <option value="2">Mạch dư lực kéo loa nhỏ (chống rách màng)</option>
+      </select>
+    </div>
+
+    <div class="row" id="fbBox" style="display:none">
+      <div class="l"><span>Tần số cộng hưởng thùng Fb (0 = Tự động)</span><b id="fbT">Tự động</b></div>
+      <input type="range" id="calFb" min="0" max="120" step="5" oninput="sV('calFb',+this.value)">
+    </div>
+
+    <div class="fl" style="margin-bottom:6px">
+      <button class="b on" id="bCalRun" style="flex:1" onclick="runCalBtn()">🎙 Bắt đầu đo (Vẫy chậm ĐT)</button>
+      <button class="b" onclick="clrCal()">Xóa đo</button>
+      <button class="b bl" onclick="svP()">Lưu P</button>
+    </div>
+    <div class="pBar"><div class="pFill" id="calBar"></div></div>
+    <div style="font-size:11px;color:#00e699;margin-bottom:9px;min-height:15px" id="calMsg">Chọn cấu trúc loa rồi bấm Bắt đầu đo</div>
+
+    <div class="lbS">Chọn Gu nghe tức thì (không cần đo lại):</div>
+    <div class="g3">
+      <button class="b" id="ct0" onclick="sV('calTaste',0)">Cân bằng</button>
+      <button class="b" id="ct1" onclick="sV('calTaste',1)">Vocal/Bolero</button>
+      <button class="b" id="ct2" onclick="sV('calTaste',2)">Bass Lực</button>
+      <button class="b" id="ct3" onclick="sV('calTaste',3)">Sáng chi tiết</button>
+      <button class="b" id="ct4" onclick="sV('calTaste',4)">Dịu tai</button>
+    </div>
+  </div>
+
   <div class="c">
     <div class="h"><div class="t">NÉN ĐA BĂNG TẦN 4-BAND MBC</div><button class="b" id="bMbc" onclick="tog('mbcOn')">BẬT</button></div>
     <div class="row"><div class="l"><span>Nén Sub (&lt;90Hz — Chắc trầm, chống ù)</span><b id="msT">35%</b></div><input type="range" id="mbcSub" min="0" max="100" step="5" oninput="sV('mbcSub',+this.value)"></div>
@@ -135,12 +217,14 @@ select,textarea{width:100%;background:#0b0e14;border:1px solid #2a3449;border-ra
     <div class="row"><div class="l"><span>Nén Mid (300Hz–3.5kHz — Giữ rõ giọng hát)</span><b id="mmT">15%</b></div><input type="range" id="mbcMid" min="0" max="100" step="5" oninput="sV('mbcMid',+this.value)"></div>
     <div class="row" style="margin:0"><div class="l"><span>Nén Treble (&gt;3.5kHz — Dịu tiếng xì gắt)</span><b id="mhT">15%</b></div><input type="range" id="mbcHigh" min="0" max="100" step="5" oninput="sV('mbcHigh',+this.value)"></div>
   </div>
+
   <div class="c">
     <div class="h"><div class="t">LIMITER BẢO VỆ LOA & CÂN BẰNG TAI NGHE</div><button class="b" id="bLim" onclick="tog('limOn')">BẬT</button></div>
     <div class="row"><div class="l"><span>Ngưỡng trần Limiter</span><b id="ltT">-1 dB</b></div><input type="range" id="limThr" min="-12" max="0" oninput="sV('limThr',+this.value)"></div>
     <div class="row"><div class="l"><span>Tốc độ nhả (Release)</span><b id="lrT">60 ms</b></div><input type="range" id="limRel" min="10" max="300" step="10" oninput="sV('limRel',+this.value)"></div>
     <div class="row" style="margin:0"><div class="l"><span>Cân bằng Trái / Phải (trị tai nghe lệch)</span><b id="blT">Giữa</b></div><input type="range" id="bal" min="-10" max="10" oninput="sV('bal',+this.value)"></div>
   </div>
+
   <div class="c">
     <div class="h"><div class="t">PHÁT SÓNG TEST LOA & DÒ TẦN SỐ Ù</div></div>
     <div class="g4" style="margin-bottom:7px">
@@ -186,7 +270,7 @@ select,textarea{width:100%;background:#0b0e14;border:1px solid #2a3449;border-ra
   <button class="nb act" id="n0" onclick="goTab(0)">Beosonic</button>
   <button class="nb" id="n1" onclick="goTab(1)">EQ Pro</button>
   <button class="nb" id="n2" onclick="goTab(2)">Phân kênh</button>
-  <button class="nb" id="n3" onclick="goTab(3)">Nén & Test</button>
+  <button class="nb" id="n3" onclick="goTab(3)">Đo & Nén</button>
   <button class="nb" id="n4" onclick="goTab(4)">Thiết bị</button>
 </div>
 <script src="app.js"></script>
