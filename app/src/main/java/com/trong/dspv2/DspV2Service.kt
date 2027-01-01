@@ -76,6 +76,9 @@ class DspV2Service : Service() {
             applyAll()
             updateToneState()
         }
+        DspV2Store.onAttachMeasureSession = { sid, attach ->
+            if (attach) attachSession(sid) else detachSession(sid)
+        }
         applyAll()
         mainHandler.postDelayed(volTick, 600)
     }
@@ -87,7 +90,7 @@ class DspV2Service : Service() {
         val pi = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val n = Notification.Builder(this, chId)
             .setContentTitle("Trọng Dsp V2 đang chạy nền")
-            .setContentText("Beosonic • Active Volume • Phân kênh L/R tự do")
+            .setContentText("Beosonic • Đo Mic Auto-Tune • Phân kênh L/R")
             .setSmallIcon(android.R.drawable.ic_lock_silent_mode_off)
             .setContentIntent(pi).setOngoing(true).build()
         if (Build.VERSION.SDK_INT >= 29) startForeground(2, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
@@ -97,17 +100,11 @@ class DspV2Service : Service() {
     private fun updateActiveDevice() {
         try {
             val outs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-            var best: AudioDeviceInfo? = null
-            var prio = -1
+            var best: AudioDeviceInfo? = null; var prio = -1
             for (d in outs) {
                 val p = when (d.type) {
-                    AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
-                    AudioDeviceInfo.TYPE_BLE_HEADSET,
-                    AudioDeviceInfo.TYPE_BLE_SPEAKER -> 3
-                    AudioDeviceInfo.TYPE_USB_HEADSET,
-                    AudioDeviceInfo.TYPE_USB_DEVICE,
-                    AudioDeviceInfo.TYPE_WIRED_HEADSET,
-                    AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> 2
+                    AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_BLE_SPEAKER -> 3
+                    AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> 2
                     AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> 1
                     else -> 0
                 }
@@ -142,24 +139,16 @@ class DspV2Service : Service() {
         } catch (_: Exception) {}
     }
 
-    private fun buildDpConfig(): DynamicsProcessing.Config {
-        return DynamicsProcessing.Config.Builder(
-            DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
-            2,
-            true, 32,
-            true, 4,
-            true, 32,
-            true
-        ).build()
-    }
+    private fun buildDpConfig() = DynamicsProcessing.Config.Builder(
+        DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 2, true, 32, true, 4, true, 32, true
+    ).build()
 
     private fun ensureGlobalDp(): DynamicsProcessing? {
         globalDp?.let { return it }
         return try {
             val dp = DynamicsProcessing(1000, 0, buildDpConfig())
-            globalDp = dp
-            dp
-        } catch (e: Exception) {
+            globalDp = dp; dp
+        } catch (_: Exception) {
             DspV2Store.dspStatus = "Lỗi Global: chuyển sang chế độ Theo App"
             null
         }
@@ -168,10 +157,7 @@ class DspV2Service : Service() {
     private fun attachSession(sid: Int) {
         synchronized(fxLock) {
             if (appSessions.containsKey(sid)) return
-            try {
-                val dp = DynamicsProcessing(1000, sid, buildDpConfig())
-                appSessions[sid] = dp
-            } catch (_: Exception) {}
+            try { appSessions[sid] = DynamicsProcessing(1000, sid, buildDpConfig()) } catch (_: Exception) {}
         }
         applyAll()
     }
@@ -185,70 +171,57 @@ class DspV2Service : Service() {
 
     private fun pushConfig(dp: DynamicsProcessing, c: DspV2Cfg, pre32: FloatArray, pL: FloatArray, mL: Boolean, pR: FloatArray, mR: Boolean) {
         try {
-            if (c.bypass == 1) {
-                dp.setEnabled(false)
-                return
-            }
+            if (c.bypass == 1) { dp.setEnabled(false); return }
             dp.setInputGainAllChannelsTo(c.pre.toFloat())
 
             val preEq = DynamicsProcessing.Eq(true, true, 32)
             for (i in 0 until 32) preEq.setBand(i, DynamicsProcessing.EqBand(true, DspV2Store.CUT32[i], pre32[i]))
-            dp.setPreEqByChannelIndex(0, preEq)
-            dp.setPreEqByChannelIndex(1, preEq)
+            dp.setPreEqByChannelIndex(0, preEq); dp.setPreEqByChannelIndex(1, preEq)
 
             val mbc = DynamicsProcessing.Mbc(true, c.mbcOn == 1, 4)
             val amt = intArrayOf(c.mbcSub, c.mbcBass, c.mbcMid, c.mbcHigh)
-            val atks = floatArrayOf(15f, 10f, 6f, 3f)
-            val rels = floatArrayOf(120f, 90f, 70f, 50f)
+            val atks = floatArrayOf(15f, 10f, 6f, 3f); val rels = floatArrayOf(120f, 90f, 70f, 50f)
             val byBoost = (c.by / 100f).coerceIn(-0.4f, 0.5f)
             for (b in 0 until 4) {
                 val raw = (amt[b] / 100f + if (b <= 1) byBoost * 0.45f else 0f).coerceIn(0f, 1f)
-                val ratio = 1f + raw * 3.8f
-                val thr = -4f - raw * 22f
-                val makeup = raw * 2.2f
-                mbc.setBand(
-                    b,
-                    DynamicsProcessing.MbcBand(
-                        c.mbcOn == 1 && raw > 0.02f,
-                        DspV2Store.MBC4[b],
-                        atks[b], rels[b],
-                        ratio, thr, 6f, -90f, 1f, 0f, makeup
-                    )
-                )
+                mbc.setBand(b, DynamicsProcessing.MbcBand(
+                    c.mbcOn == 1 && raw > 0.02f, DspV2Store.MBC4[b], atks[b], rels[b],
+                    1f + raw * 3.8f, -4f - raw * 22f, 6f, -90f, 1f, 0f, raw * 2.2f
+                ))
             }
-            dp.setMbcByChannelIndex(0, mbc)
-            dp.setMbcByChannelIndex(1, mbc)
+            dp.setMbcByChannelIndex(0, mbc); dp.setMbcByChannelIndex(1, mbc)
 
-            val eqL = DynamicsProcessing.Eq(true, true, 32)
-            val eqR = DynamicsProcessing.Eq(true, true, 32)
+            val eqL = DynamicsProcessing.Eq(true, true, 32); val eqR = DynamicsProcessing.Eq(true, true, 32)
             for (i in 0 until 32) {
                 eqL.setBand(i, DynamicsProcessing.EqBand(true, DspV2Store.CUT32[i], pL[i]))
                 eqR.setBand(i, DynamicsProcessing.EqBand(true, DspV2Store.CUT32[i], pR[i]))
             }
-            dp.setPostEqByChannelIndex(0, eqL)
-            dp.setPostEqByChannelIndex(1, eqR)
+            dp.setPostEqByChannelIndex(0, eqL); dp.setPostEqByChannelIndex(1, eqR)
 
-            val limL = DynamicsProcessing.Limiter(
-                true, mL || c.limOn == 1, 0,
-                1f, c.limRel.toFloat(), 10f,
-                if (mL) -1f else c.limThr.toFloat(),
-                if (mL) -48f else 0f
-            )
-            val limR = DynamicsProcessing.Limiter(
-                true, mR || c.limOn == 1, 0,
-                1f, c.limRel.toFloat(), 10f,
-                if (mR) -1f else c.limThr.toFloat(),
-                if (mR) -48f else 0f
-            )
-            dp.setLimiterByChannelIndex(0, limL)
-            dp.setLimiterByChannelIndex(1, limR)
+            val limL = DynamicsProcessing.Limiter(true, mL || c.limOn == 1, 0, 1f, c.limRel.toFloat(), 10f, if (mL) -1f else c.limThr.toFloat(), if (mL) -48f else 0f)
+            val limR = DynamicsProcessing.Limiter(true, mR || c.limOn == 1, 0, 1f, c.limRel.toFloat(), 10f, if (mR) -1f else c.limThr.toFloat(), if (mR) -48f else 0f)
+            dp.setLimiterByChannelIndex(0, limL); dp.setLimiterByChannelIndex(1, limR)
             dp.setEnabled(true)
         } catch (_: Exception) {}
     }
 
     private fun applyAll() {
-        val c = DspV2Store.getSnapshot()
-        val pre32 = DspV2Store.calcPreEq32(c, DspV2Store.volPct)
+        val mMode = DspV2Store.measuringMode
+        if (mMode == 1) {
+            synchronized(fxLock) {
+                globalDp?.let { try { it.setEnabled(false) } catch (_: Exception) {} }
+                for ((_, sdp) in appSessions) try { sdp.setEnabled(false) } catch (_: Exception) {}
+                DspV2Store.dspStatus = "ĐANG ĐO MIC (Xả phẳng EQ)..."
+            }
+            return
+        }
+
+        val raw = DspV2Store.getSnapshot()
+        val c = if (mMode == 2) raw.copy().apply {
+            bypass = 0; pre = 0; calOn = 0; mbcOn = 0; limOn = 1
+            gainL = 0; gainR = 0; muteL = 0; muteR = 0; bal = 0
+        } else raw
+        val pre32 = if (mMode == 2) FloatArray(32) else DspV2Store.calcPreEq32(c, DspV2Store.volPct)
         val (pL, mL) = DspV2Store.calcPostEq32(c, 0)
         val (pR, mR) = DspV2Store.calcPostEq32(c, 1)
 
@@ -257,17 +230,20 @@ class DspV2Service : Service() {
                 val dp = ensureGlobalDp()
                 if (dp != null) {
                     pushConfig(dp, c, pre32, pL, mL, pR, mR)
-                    DspV2Store.dspStatus = if (c.bypass == 1) "ĐANG TẮT (BYPASS)" else "ĐANG CHẠY • Toàn hệ thống"
+                    DspV2Store.dspStatus = when {
+                        mMode == 2 -> "ĐANG ĐO MIC 2-WAY..."
+                        c.bypass == 1 -> "ĐANG TẮT (BYPASS)"
+                        c.calOn == 1 && c.hasMeas == 1 -> "ĐANG CHẠY • Auto-Tune BẬT"
+                        else -> "ĐANG CHẠY • Toàn hệ thống"
+                    }
                 }
                 for ((_, sdp) in appSessions) try { sdp.setEnabled(false) } catch (_: Exception) {}
             } else {
                 globalDp?.let { try { it.setEnabled(false) } catch (_: Exception) {} }
                 var cnt = 0
-                for ((_, sdp) in appSessions) {
-                    pushConfig(sdp, c, pre32, pL, mL, pR, mR)
-                    cnt++
-                }
+                for ((_, sdp) in appSessions) { pushConfig(sdp, c, pre32, pL, mL, pR, mR); cnt++ }
                 DspV2Store.dspStatus = when {
+                    mMode == 2 -> "ĐANG ĐO MIC 2-WAY..."
                     c.bypass == 1 -> "ĐANG TẮT (BYPASS)"
                     cnt > 0 -> "ĐANG CHẠY • Bắt $cnt ứng dụng"
                     else -> "Đang chờ app nhạc phát..."
@@ -277,7 +253,7 @@ class DspV2Service : Service() {
     }
 
     private fun updateToneState() {
-        if (DspV2Store.testMode > 0) {
+        if (DspV2Store.testMode > 0 && DspV2Store.measuringMode == 0) {
             if (toneThread == null || !toneThread!!.isAlive) {
                 toneThread = Thread { runToneLoop() }.also { it.start() }
             }
@@ -288,22 +264,10 @@ class DspV2Service : Service() {
         val sr = 44100
         val minBuf = AudioTrack.getMinBufferSize(sr, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)
         val track = AudioTrack.Builder()
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                    .build()
-            )
-            .setAudioFormat(
-                AudioFormat.Builder()
-                    .setSampleRate(sr)
-                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                    .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
-                    .build()
-            )
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+            .setAudioFormat(AudioFormat.Builder().setSampleRate(sr).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build())
             .setBufferSizeInBytes(minBuf.coerceAtLeast(4096))
-            .setTransferMode(AudioTrack.MODE_STREAM)
-            .build()
+            .setTransferMode(AudioTrack.MODE_STREAM).build()
 
         toneSessionId = track.audioSessionId
         attachSession(toneSessionId)
@@ -314,17 +278,11 @@ class DspV2Service : Service() {
         var b0 = 0f; var b1 = 0f; var b2 = 0f; var b3 = 0f; var b4 = 0f; var b5 = 0f; var b6 = 0f
 
         try {
-            while (running && DspV2Store.testMode > 0) {
-                val tm = DspV2Store.testMode
-                val tf = DspV2Store.testFreq.toDouble()
-                val ch = DspV2Store.testCh
+            while (running && DspV2Store.testMode > 0 && DspV2Store.measuringMode == 0) {
+                val tm = DspV2Store.testMode; val tf = DspV2Store.testFreq.toDouble(); val ch = DspV2Store.testCh
                 for (i in 0 until 256) {
                     val s = when (tm) {
-                        1 -> {
-                            ph += 2.0 * PI * tf / sr
-                            if (ph > 2.0 * PI) ph -= 2.0 * PI
-                            (sin(ph) * 0.35).toFloat()
-                        }
+                        1 -> { ph += 2.0 * PI * tf / sr; if (ph > 2.0 * PI) ph -= 2.0 * PI; (sin(ph) * 0.35).toFloat() }
                         2 -> {
                             val w = Random.nextFloat() * 2f - 1f
                             b0=0.99886f*b0+w*0.0555179f; b1=0.99332f*b1+w*0.0750759f; b2=0.96900f*b2+w*0.1538520f
@@ -332,15 +290,12 @@ class DspV2Service : Service() {
                             val o = (b0+b1+b2+b3+b4+b5+b6+w*0.5362f)*0.08f; b6=w*0.115926f; o
                         }
                         else -> {
-                            swF *= 1.000018
-                            if (swF > 8000.0) swF = 35.0
-                            ph += 2.0 * PI * swF / sr
-                            if (ph > 2.0 * PI) ph -= 2.0 * PI
-                            (sin(ph) * 0.32).toFloat()
+                            swF *= 1.000018; if (swF > 8000.0) swF = 35.0
+                            ph += 2.0 * PI * swF / sr; if (ph > 2.0 * PI) ph -= 2.0 * PI; (sin(ph) * 0.32).toFloat()
                         }
                     }
                     val v = (s * 32767f).toInt().coerceIn(-32768, 32767).toShort()
-                    buf[i * 2]     = if (ch == 2) 0.toShort() else v
+                    buf[i * 2] = if (ch == 2) 0.toShort() else v
                     buf[i * 2 + 1] = if (ch == 1) 0.toShort() else v
                 }
                 track.write(buf, 0, buf.size)
@@ -348,15 +303,14 @@ class DspV2Service : Service() {
         } catch (_: Exception) {
         } finally {
             try { track.stop(); track.release() } catch (_: Exception) {}
-            detachSession(toneSessionId)
-            toneSessionId = -1
+            detachSession(toneSessionId); toneSessionId = -1
         }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onDestroy() {
-        running = false
+        running = false; RoomAutoTune.stop()
         mainHandler.removeCallbacks(volTick)
         try { unregisterReceiver(sysReceiver) } catch (_: Exception) {}
         try { audioManager.unregisterAudioDeviceCallback(devCallback) } catch (_: Exception) {}
