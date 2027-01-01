@@ -56,8 +56,8 @@ function padMove(e){
   const r=pad.getBoundingClientRect(), cx=r.width/2, cy=r.height/2, R=cx-18;
   let nx=(e.clientX-r.left-cx)/R, ny=-(e.clientY-r.top-cy)/R;
   let d=Math.hypot(nx,ny); if(d>1){nx/=d; ny/=d}
-  let bx=Math.round(nx*100), by=Math.round(ny*100);
-  DspV2.setParam('bx',String(bx)); DspV2.setParam('by',String(by));
+  DspV2.setParam('bx',String(Math.round(nx*100)));
+  DspV2.setParam('by',String(Math.round(ny*100)));
   sync();
 }
 pad.onpointerdown=e=>{dragPad=true; pad.setPointerCapture(e.pointerId); padMove(e)};
@@ -65,14 +65,19 @@ pad.onpointermove=e=>{if(dragPad)padMove(e)};
 pad.onpointerup=()=>{dragPad=false};
 function rstBs(){DspV2.setParam('bx','0'); DspV2.setParam('by','0'); sync()}
 
-function drawGraph(cv){
-  if(!cv||!S.curveL)return;
-  const x=cv.getContext('2d'), W=cv.width, H=cv.height;
-  x.clearRect(0,0,W,H);
+function drawGrid(x,W,H){
   const xf=f=>W*Math.log10(f/20)/3, yd=d=>H*(18-d)/54;
   x.strokeStyle='#1d2535'; x.lineWidth=1; x.fillStyle='#596882'; x.font='10px sans-serif';
   [30,60,100,200,500,1000,2000,5000,10000].forEach(f=>{let p=xf(f);x.beginPath();x.moveTo(p,0);x.lineTo(p,H);x.stroke();x.fillText(f>=1e3?(f/1e3)+'k':f,p+2,H-3)});
   [12,0,-12,-24].forEach(d=>{let p=yd(d);x.strokeStyle=d===0?'#324059':'#19202e';x.beginPath();x.moveTo(0,p);x.lineTo(W,p);x.stroke();x.fillText((d>0?'+':'')+d,2,p-2)});
+  return {xf,yd};
+}
+
+function drawGraph(cv){
+  if(!cv||!S.curveL)return;
+  const x=cv.getContext('2d'), W=cv.width, H=cv.height;
+  x.clearRect(0,0,W,H);
+  const {xf,yd}=drawGrid(x,W,H);
   function plot(arr,col){
     x.strokeStyle=col; x.lineWidth=2.3; x.beginPath();
     for(let i=0;i<arr.length;i++){
@@ -81,13 +86,36 @@ function drawGraph(cv){
     }
     x.stroke();
   }
-  if(S.chMode===0) plot(S.curveL,'#00e699');
+  let sameLR=S.chMode===0 && !S.muteL && !S.muteR && S.curveL.every((v,i)=>Math.abs(v-S.curveR[i])<0.25);
+  if(sameLR) plot(S.curveL,'#00e699');
   else{
-    if(!S.muteL && S.roleL!==5) plot(S.curveL,'#ff8c2b');
-    if(!S.muteR && S.roleR!==5) plot(S.curveR,'#29b6f6');
+    if(!S.muteL && (S.chMode===0 || S.roleL!==5)) plot(S.curveL,'#ff8c2b');
+    if(!S.muteR && (S.chMode===0 || S.roleR!==5)) plot(S.curveR,'#29b6f6');
   }
 }
-function drawAllGraphs(){ drawGraph(grEq); drawGraph(grXo); }
+
+function drawCalGraph(){
+  const cv=grCal; if(!cv)return;
+  const x=cv.getContext('2d'), W=cv.width, H=cv.height;
+  x.clearRect(0,0,W,H);
+  const {xf,yd}=drawGrid(x,W,H);
+  if(!S.hasMeas){
+    x.fillStyle='#6d7b94'; x.font='12px sans-serif'; x.textAlign='center';
+    x.fillText('Chưa có dữ liệu đo — Chọn loại loa rồi bấm Bắt đầu đo',W/2,H/2);
+    x.textAlign='left'; return;
+  }
+  function plot(arr,col,lw){
+    x.strokeStyle=col; x.lineWidth=lw; x.beginPath();
+    for(let i=0;i<arr.length;i++){
+      let px=xf(CTR32[i]), py=yd(Math.max(-36,Math.min(18,arr[i])));
+      i?x.lineTo(px,py):x.moveTo(px,py);
+    }
+    x.stroke();
+  }
+  if(S.measAvg) plot(S.measAvg,'#ffd54f',1.8);
+  if(S.calAfter && S.calOn) plot(S.calAfter,'#00e699',2.4);
+}
+function drawAllGraphs(){ drawGraph(grEq); drawGraph(grXo); drawCalGraph(); }
 
 function rnd(){
   devT.innerText=S.devName||'Trọng Dsp V2';
@@ -108,13 +136,14 @@ function rnd(){
 
   cm0.className='b'+(S.chMode===0?' on':''); cm1.className='b'+(S.chMode===1?' on':'');
   xoQuick.style.display=S.chMode===1?'grid':'none';
-  xoBox.style.display=S.chMode===1?'block':'none';
+  xoLOnly.style.display=S.chMode===1?'block':'none';
+  xoROnly.style.display=S.chMode===1?'block':'none';
 
   roleL.value=S.roleL; roleR.value=S.roleR;
   hpLB.style.display=(S.roleL>=1&&S.roleL<=4)?'block':'none';
-  lpLB.style.display=(S.roleL===1||S.roleL===2||S.roleL===3||S.roleL===4)?'block':'none';
+  lpLB.style.display=(S.roleL>=1&&S.roleL<=4)?'block':'none';
   hpRB.style.display=(S.roleR>=1&&S.roleR<=4)?'block':'none';
-  lpRB.style.display=(S.roleR===1||S.roleR===2||S.roleR===3||S.roleR===4)?'block':'none';
+  lpRB.style.display=(S.roleR>=1&&S.roleR<=4)?'block':'none';
   hpL.value=f2s(S.hpL); hpLT.innerText=S.hpL<=20?'Tắt':fmtHz(S.hpL);
   lpL.value=f2s(S.lpL); lpLT.innerText=S.lpL>=18000?'Tắt':fmtHz(S.lpL);
   hpR.value=f2s(S.hpR); hpRT.innerText=S.hpR<=20?'Tắt':fmtHz(S.hpR);
@@ -125,6 +154,17 @@ function rnd(){
   mL.className='b'+(S.muteL?' r':' on'); mL.innerText=S.muteL?'TẮT':'BẬT';
   mR.className='b'+(S.muteR?' r':' on'); mR.innerText=S.muteR?'TẮT':'BẬT';
   sL.className='b'+(!S.muteL&&S.muteR?' or':''); sR.className='b'+(S.muteL&&!S.muteR?' bl':'');
+
+  bCalOn.className='b'+(S.calOn&&S.hasMeas?' on':''); bCalOn.innerText=S.calOn&&S.hasMeas?'ĐANG BẬT':'TẮT';
+  calPlay.value=S.calPlay; calSpk.value=S.calSpk; calBox.value=S.calBox;
+  calSize.value=S.calSize; calAmp.value=S.calAmp;
+  fbBox.style.display=(S.calBox===1||S.calBox===2)?'block':'none';
+  calFb.value=S.calFb; fbT.innerText=S.calFb===0?'Tự động':S.calFb+'Hz';
+  bCalRun.className='b'+(S.calBusy?' r':' on');
+  bCalRun.innerText=S.calBusy?'⏹ Dừng đo':'🎙 Bắt đầu đo (Vẫy chậm ĐT)';
+  calBar.style.width=(S.calProg||0)+'%';
+  calMsg.innerText=S.calMsg||'';
+  for(let i=0;i<5;i++) document.getElementById('ct'+i).className='b'+(S.calTaste===i?' on':'');
 
   bMbc.className='b'+(S.mbcOn?' on':''); bMbc.innerText=S.mbcOn?'BẬT':'TẮT';
   mbcSub.value=S.mbcSub; msT.innerText=S.mbcSub+'%';
@@ -159,6 +199,7 @@ function eqM(m){DspV2.setParam('eqall',EQM[m].join(',')); sync()}
 function applyAeq(){DspV2.setParam('autoEqText',aeqIn.value); DspV2.setParam('autoEqOn','1'); sync(); alert('Đã áp dụng AutoEQ!')}
 function clearAeq(){aeqIn.value=''; DspV2.setParam('autoEqText',''); DspV2.setParam('autoEqOn','0'); sync()}
 function doSwap(){DspV2.swapLR(); sync()}
+function unmuteAll(){DspV2.setParam('muteL','0'); DspV2.setParam('muteR','0'); sync()}
 function solo(ch){
   if(ch===0){let on=(!S.muteL&&S.muteR); DspV2.setParam('muteL','0'); DspV2.setParam('muteR',on?'0':'1')}
   else{let on=(S.muteL&&!S.muteR); DspV2.setParam('muteR','0'); DspV2.setParam('muteL',on?'0':'1')}
@@ -175,10 +216,19 @@ function q2w(type){
   }
   sync();
 }
+function runCalBtn(){
+  if(S.calBusy) DspV2.stopCal();
+  else DspV2.startCal();
+  setTimeout(sync,150);
+}
+function clrCal(){DspV2.clearCal(); sync()}
 function ldP(i){aeqLoaded=false; DspV2.loadP(i); sync()}
 function svP(){DspV2.saveP(S.p); alert('Đã lưu Preset P'+(S.p+1))}
 function bindDev(){DspV2.bindDev(S.p); sync(); alert('Đã gắn Preset P'+(S.p+1)+' cho '+S.devName)}
 function delDev(k){DspV2.unbindDev(k); sync()}
 
 sync();
-setInterval(()=>{if(!dragPad)sync()},1200);
+setInterval(()=>{
+  let tag=document.activeElement?document.activeElement.tagName:'';
+  if(!dragPad && tag!=='SELECT' && tag!=='TEXTAREA') sync();
+},500);
