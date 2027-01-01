@@ -19,13 +19,20 @@ class DspV2Cfg(
     var slpL: Int = 24, var slpR: Int = 24, var gainL: Int = 0, var gainR: Int = 0,
     var muteL: Int = 0, var muteR: Int = 0, var bal: Int = 0,
     var mbcOn: Int = 1, var mbcSub: Int = 35, var mbcBass: Int = 30, var mbcMid: Int = 15, var mbcHigh: Int = 15,
-    var limOn: Int = 1, var limThr: Int = -1, var limRel: Int = 60, var autoProf: Int = 1
+    var limOn: Int = 1, var limThr: Int = -1, var limRel: Int = 60, var autoProf: Int = 1,
+    var calOn: Int = 0, var hasMeas: Int = 0,
+    var calPlay: Int = 0, var calSpk: Int = 0, var calBox: Int = 1,
+    var calSize: Int = 1, var calAmp: Int = 1, var calFb: Int = 0, var calTaste: Int = 0,
+    var measL: FloatArray = FloatArray(32), var measR: FloatArray = FloatArray(32),
+    var calL: FloatArray = FloatArray(32), var calR: FloatArray = FloatArray(32)
 ) {
     fun copy() = DspV2Cfg(
         bypass, attachMode, bx, by, activeVol, activeStr, punch, vocal, pre, eq.copyOf(),
         autoEqOn, autoEqText, chMode, roleL, roleR, hpL, lpL, hpR, lpR, slpL, slpR,
         gainL, gainR, muteL, muteR, bal, mbcOn, mbcSub, mbcBass, mbcMid, mbcHigh,
-        limOn, limThr, limRel, autoProf
+        limOn, limThr, limRel, autoProf,
+        calOn, hasMeas, calPlay, calSpk, calBox, calSize, calAmp, calFb, calTaste,
+        measL.copyOf(), measR.copyOf(), calL.copyOf(), calR.copyOf()
     )
 }
 
@@ -45,7 +52,12 @@ object DspV2Store {
     @Volatile var testMode = 0
     @Volatile var testFreq = 200
     @Volatile var testCh = 0
+    @Volatile var measuringMode = 0 // 0: Binh thuong | 1: Do tho | 2: Do 2-Way
+    @Volatile var calBusy = 0
+    @Volatile var calProg = 0
+    @Volatile var calMsg = "Chọn cấu trúc loa rồi bấm Bắt đầu đo"
     @Volatile var onChanged: (() -> Unit)? = null
+    @Volatile var onAttachMeasureSession: ((Int, Boolean) -> Unit)? = null
 
     private var parsedPeq = emptyList<PeqFilter>()
     private var parsedGraph = emptyList<Pair<Double, Double>>()
@@ -99,6 +111,10 @@ object DspV2Store {
         }
     }
 
+    private fun fArrJson(a: FloatArray) = JSONArray().apply {
+        for (v in a) put(if (v.isFinite()) (v * 10.0).roundToInt() / 10.0 else 0.0)
+    }
+
     fun savePreset(ctx: Context, idx: Int) {
         val p = idx.coerceIn(0, 5); curP = p
         val c = synchronized(lock) { cfg.copy() }
@@ -113,6 +129,9 @@ object DspV2Store {
             put("muteL", c.muteL); put("muteR", c.muteR); put("bal", c.bal)
             put("mbcOn", c.mbcOn); put("mbcSub", c.mbcSub); put("mbcBass", c.mbcBass); put("mbcMid", c.mbcMid); put("mbcHigh", c.mbcHigh)
             put("limOn", c.limOn); put("limThr", c.limThr); put("limRel", c.limRel); put("autoProf", c.autoProf)
+            put("calOn", c.calOn); put("hasMeas", c.hasMeas); put("calPlay", c.calPlay); put("calSpk", c.calSpk)
+            put("calBox", c.calBox); put("calSize", c.calSize); put("calAmp", c.calAmp); put("calFb", c.calFb); put("calTaste", c.calTaste)
+            if (c.hasMeas == 1) { put("measL", fArrJson(c.measL)); put("measR", fArrJson(c.measR)) }
         }
         ctx.getSharedPreferences("trong_dsp_v2", Context.MODE_PRIVATE).edit().putString("p$p", o.toString()).putInt("lp", p).apply()
     }
@@ -137,9 +156,42 @@ object DspV2Store {
             c.mbcMid = o.optInt("mbcMid", c.mbcMid); c.mbcHigh = o.optInt("mbcHigh", c.mbcHigh)
             c.limOn = o.optInt("limOn", c.limOn); c.limThr = o.optInt("limThr", c.limThr); c.limRel = o.optInt("limRel", c.limRel)
             c.autoProf = o.optInt("autoProf", c.autoProf)
+            c.calOn = o.optInt("calOn", 0); c.hasMeas = o.optInt("hasMeas", 0)
+            c.calPlay = o.optInt("calPlay", 0); c.calSpk = o.optInt("calSpk", 0); c.calBox = o.optInt("calBox", 1)
+            c.calSize = o.optInt("calSize", 1); c.calAmp = o.optInt("calAmp", 1); c.calFb = o.optInt("calFb", 0); c.calTaste = o.optInt("calTaste", 0)
+            o.optJSONArray("measL")?.let { a -> for (i in 0 until min(32, a.length())) c.measL[i] = a.optDouble(i, 0.0).toFloat() }
+            o.optJSONArray("measR")?.let { a -> for (i in 0 until min(32, a.length())) c.measR[i] = a.optDouble(i, 0.0).toFloat() }
+            if (c.hasMeas == 1) RoomAutoTune.computeCalibration(c, applySafety = false)
         } catch (_: Exception) {}
         synchronized(lock) { cfg = c; parseAutoEq(c.autoEqText) }
         if (notify) onChanged?.invoke()
+    }
+
+    fun commitMeasurement(mL: FloatArray, mR: FloatArray, gL: Int?, gR: Int?, msg: String) {
+        synchronized(lock) {
+            cfg.measL = mL; cfg.measR = mR
+            cfg.hasMeas = 1; cfg.calOn = 1
+            if (gL != null) cfg.gainL = gL
+            if (gR != null) cfg.gainR = gR
+            RoomAutoTune.computeCalibration(cfg, applySafety = true)
+        }
+        calProg = 100; calMsg = msg
+    }
+
+    fun recalcCalibration(applySafety: Boolean) {
+        synchronized(lock) {
+            if (cfg.hasMeas == 1) RoomAutoTune.computeCalibration(cfg, applySafety)
+        }
+        onChanged?.invoke()
+    }
+
+    fun clearCalibration() {
+        synchronized(lock) {
+            cfg.hasMeas = 0; cfg.calOn = 0
+            cfg.measL.fill(0f); cfg.measR.fill(0f); cfg.calL.fill(0f); cfg.calR.fill(0f)
+        }
+        calProg = 0; calMsg = "Đã xóa dữ liệu đo."
+        onChanged?.invoke()
     }
 
     fun swapLR() {
@@ -150,6 +202,8 @@ object DspV2Store {
             cfg.slpL = cfg.slpR.also { cfg.slpR = cfg.slpL }
             cfg.gainL = cfg.gainR.also { cfg.gainR = cfg.gainL }
             cfg.muteL = cfg.muteR.also { cfg.muteR = cfg.muteL }
+            cfg.measL = cfg.measR.also { cfg.measR = cfg.measL }
+            cfg.calL = cfg.calR.also { cfg.calR = cfg.calL }
         }
         onChanged?.invoke()
     }
@@ -158,6 +212,7 @@ object DspV2Store {
         if (k == "testMode") { testMode = (v.toIntOrNull() ?: 0).coerceIn(0, 3); onChanged?.invoke(); return }
         if (k == "testFreq") { testFreq = (v.toIntOrNull() ?: 200).coerceIn(25, 16000); onChanged?.invoke(); return }
         if (k == "testCh") { testCh = (v.toIntOrNull() ?: 0).coerceIn(0, 2); onChanged?.invoke(); return }
+        var needRecalc = false; var needSafety = false
         synchronized(lock) {
             if (k == "autoEqText") { cfg.autoEqText = v; parseAutoEq(v) }
             else {
@@ -196,9 +251,18 @@ object DspV2Store {
                     k == "limThr" -> cfg.limThr = iv.coerceIn(-12, 0)
                     k == "limRel" -> cfg.limRel = iv.coerceIn(10, 300)
                     k == "autoProf" -> cfg.autoProf = if (iv != 0) 1 else 0
+                    k == "calOn" -> cfg.calOn = if (iv != 0) 1 else 0
+                    k == "calPlay" -> { cfg.calPlay = iv.coerceIn(0, 2); needRecalc = true }
+                    k == "calSpk" -> { cfg.calSpk = iv.coerceIn(0, 4); needRecalc = true; needSafety = true }
+                    k == "calBox" -> { cfg.calBox = iv.coerceIn(0, 3); needRecalc = true }
+                    k == "calSize" -> { cfg.calSize = iv.coerceIn(0, 2); needRecalc = true }
+                    k == "calAmp" -> { cfg.calAmp = iv.coerceIn(0, 2); needRecalc = true; needSafety = true }
+                    k == "calFb" -> { cfg.calFb = iv.coerceIn(0, 120); needRecalc = true }
+                    k == "calTaste" -> { cfg.calTaste = iv.coerceIn(0, 4); needRecalc = true; needSafety = true }
                     k == "eqall" -> v.split(",").forEachIndexed { i, s -> if (i < 15) cfg.eq[i] = (s.toIntOrNull() ?: 0).coerceIn(-24, 24) }
                     k.startsWith("eq") -> (k.substring(2).toIntOrNull() ?: -1).let { if (it in 0..14) cfg.eq[it] = iv.coerceIn(-24, 24) }
                 }
+                if (needRecalc && cfg.hasMeas == 1) RoomAutoTune.computeCalibration(cfg, needSafety)
             }
         }
         onChanged?.invoke()
@@ -263,7 +327,8 @@ object DspV2Store {
         val tx = c.bx / 100.0; val ty = c.by / 100.0; val vn = curVolPct / 100.0; val aS = c.activeStr / 100.0
         val loB = if (c.activeVol == 1 && vn < 0.70) ((0.70 - vn) / 0.70).pow(1.4) * 7.5 * aS else 0.0
         val hiB = if (c.activeVol == 1 && vn < 0.70) ((0.70 - vn) / 0.70).pow(1.4) * 4.0 * aS else 0.0
-        val hiC = if (c.activeVol == 1 && vn > 0.80) -((vn - 0.80) / 0.20) * 3.5 * aS else 0.0
+        val hiCutStart = if (c.calAmp == 0) 0.70 else 0.80
+        val hiC = if (c.activeVol == 1 && vn > hiCutStart) -((vn - hiCutStart) / (1.0 - hiCutStart)) * (if (c.calAmp == 0) 5.0 else 3.5) * aS else 0.0
         val pDb = (c.punch / 100.0) * 5.5
         for (i in 0 until 32) {
             val f = CTR32[i]; var g = 0.0
@@ -271,61 +336,4 @@ object DspV2Store {
             if (c.bx != 0 || c.by != 0) g += ls(f, 220.0, -4.5 * tx + 4.5 * ty) + pk(f, 1100.0, -3.0 * ty, 0.9) + hs(f, 3800.0, 4.5 * tx + 4.0 * ty)
             if (c.activeVol == 1) { g += ls(f, 85.0, loB) + hs(f, 9500.0, hiB); if (hiC < -0.05) g += ls(f, 65.0, hiC) }
             if (pDb > 0.05) g += pk(f, 72.0, pDb, 1.1)
-            if (c.vocal == 1) g += pk(f, 3200.0, -2.2, 1.6) + pk(f, 240.0, 1.4, 1.2)
-            if (c.autoEqOn == 1) g += autoEqDb(f)
-            out[i] = g.toFloat().coerceIn(-24f, 18f)
-        }
-        return out
-    }
-
-    fun calcPostEq32(c: DspV2Cfg, ch: Int): Pair<FloatArray, Boolean> {
-        val out = FloatArray(32)
-        val balDb = if (ch == 0 && c.bal > 0) -c.bal * 1.5 else if (ch == 1 && c.bal < 0) c.bal * 1.5 else 0.0
-        if (c.chMode == 0) {
-            val mu = (ch == 0 && c.muteL == 1) || (ch == 1 && c.muteR == 1)
-            for (i in 0 until 32) out[i] = if (mu) -48f else balDb.toFloat().coerceIn(-24f, 6f)
-            return out to mu
-        }
-        val role = if (ch == 0) c.roleL else c.roleR
-        val hp = (if (ch == 0) c.hpL else c.hpR).toDouble()
-        val lp = (if (ch == 0) c.lpL else c.lpR).toDouble()
-        val slp = if (ch == 0) c.slpL else c.slpR
-        val gCh = (if (ch == 0) c.gainL else c.gainR).toDouble()
-        val mu = (role == 5) || (ch == 0 && c.muteL == 1) || (ch == 1 && c.muteR == 1)
-        if (mu) { for (i in 0 until 32) out[i] = -48f; return out to true }
-        for (i in 0 until 32) {
-            val f = CTR32[i]
-            var g = gCh + balDb
-            if (role in 1..4) g += hpf(f, hp, slp) + lpf(f, lp, slp)
-            out[i] = g.toFloat().coerceIn(-48f, 12f)
-        }
-        return out to false
-    }
-
-    fun getStateJson(): String {
-        val c = getSnapshot()
-        val pre32 = calcPreEq32(c, volPct)
-        val (pL, mL) = calcPostEq32(c, 0); val (pR, mR) = calcPostEq32(c, 1)
-        return JSONObject().apply {
-            put("bypass", c.bypass); put("attachMode", c.attachMode); put("bx", c.bx); put("by", c.by)
-            put("activeVol", c.activeVol); put("activeStr", c.activeStr); put("punch", c.punch); put("vocal", c.vocal); put("pre", c.pre)
-            put("eq", JSONArray().apply { c.eq.forEach { this.put(it) } })
-            put("autoEqOn", c.autoEqOn); put("autoEqText", c.autoEqText); put("autoEqCnt", parsedPeq.size + parsedGraph.size)
-            put("chMode", c.chMode); put("roleL", c.roleL); put("roleR", c.roleR)
-            put("hpL", c.hpL); put("lpL", c.lpL); put("hpR", c.hpR); put("lpR", c.lpR)
-            put("slpL", c.slpL); put("slpR", c.slpR); put("gainL", c.gainL); put("gainR", c.gainR)
-            put("muteL", c.muteL); put("muteR", c.muteR); put("bal", c.bal)
-            put("mbcOn", c.mbcOn); put("mbcSub", c.mbcSub); put("mbcBass", c.mbcBass); put("mbcMid", c.mbcMid); put("mbcHigh", c.mbcHigh)
-            put("limOn", c.limOn); put("limThr", c.limThr); put("limRel", c.limRel); put("autoProf", c.autoProf); put("p", curP)
-            put("volPct", volPct); put("devKey", devKey); put("devName", devName); put("status", dspStatus)
-            put("testMode", testMode); put("testFreq", testFreq); put("testCh", testCh)
-            val cL = JSONArray(); val cR = JSONArray()
-            for (i in 0 until 32) {
-                cL.put(if (mL) -48.0 else (pre32[i] + pL[i] + c.pre).toDouble())
-                cR.put(if (mR) -48.0 else (pre32[i] + pR[i] + c.pre).toDouble())
-            }
-            put("curveL", cL); put("curveR", cR)
-            put("devs", JSONArray().apply { for ((k, pIdx) in devMap) this.put(JSONObject().put("k", k).put("n", devLabels[k] ?: k).put("p", pIdx)) })
-        }.toString()
-    }
-}
+            if (c.vocal == 1
