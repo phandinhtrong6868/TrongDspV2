@@ -14,6 +14,7 @@ import android.webkit.WebView
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
+    private var pendingMeasure = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -39,6 +40,19 @@ class MainActivity : Activity() {
         setContentView(web)
     }
 
+    override fun onRequestPermissionsResult(req: Int, perms: Array<out String>, res: IntArray) {
+        super.onRequestPermissionsResult(req, perms, res)
+        if (req == 102 && pendingMeasure) {
+            pendingMeasure = false
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                RoomAutoTune.start(applicationContext)
+            } else {
+                DspV2Store.calMsg = "Bạn đã từ chối quyền Micro — vào Cài đặt app để cấp quyền!"
+            }
+            web.post { web.evaluateJavascript("sync()", null) }
+        }
+    }
+
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() { moveTaskToBack(true) }
 
@@ -50,5 +64,15 @@ class MainActivity : Activity() {
         @JavascriptInterface fun saveP(i: Int) { DspV2Store.savePreset(applicationContext, i) }
         @JavascriptInterface fun bindDev(p: Int) { DspV2Store.bindCurrentDevice(applicationContext, p) }
         @JavascriptInterface fun unbindDev(k: String) { DspV2Store.unbindDevice(applicationContext, k) }
+        @JavascriptInterface fun startCal() {
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                pendingMeasure = true
+                runOnUiThread { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 102) }
+            } else {
+                RoomAutoTune.start(applicationContext)
+            }
+        }
+        @JavascriptInterface fun stopCal() { RoomAutoTune.stop() }
+        @JavascriptInterface fun clearCal() { DspV2Store.clearCalibration() }
     }
 }
